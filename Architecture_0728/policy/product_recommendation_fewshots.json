@@ -1,0 +1,27 @@
+{
+  "name": "product_recommendation_policy",
+  "version": "2026-07-07",
+  "instruction": "원본 상품 한도와 수집 슬롯만 근거로 상품별 가능성/추가확인/한도 적합성을 설명한다. 가능 여부를 확정하지 않는다.",
+  "limits": {
+    "SGI": 500000000,
+    "HUG": 450000000,
+    "HF": 222000000
+  },
+  "fewshots": [
+    {
+      "slots": {
+        "lease_deposit": 500000000,
+        "home_ownership": "무주택",
+        "contract_status": "contracted",
+        "paid_deposit_5_percent": true,
+        "employment_type": "business_owner",
+        "housing_type": "아파트"
+      },
+      "expected_notes": {
+        "SGI": "전세보증금 5억원 기준 최대한도 5억원으로 한도상 가장 근접",
+        "HUG": "전세보증금 5억원 대비 최대한도 4.5억원이라 한도상 제한 가능",
+        "HF": "전세보증금 5억원 대비 최대한도 2.22억원이라 한도상 제한 큼"
+      }
+    }
+  ]
+}

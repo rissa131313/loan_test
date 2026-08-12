@@ -1,0 +1,156 @@
+{
+  "session_id": "ba4a4163d4594fa2bb9f9ccbd6d2b4ca",
+  "product_code": "INTEGRATED",
+  "model_provider": "mock",
+  "current_step_id": "PRODUCT01",
+  "history": [
+    {
+      "role": "user",
+      "content": "전세대출 상담해줘",
+      "metadata": {
+        "entrySection": "PRODUCT",
+        "nlu": {
+          "source": "mock",
+          "productHint": "INTEGRATED",
+          "entrySection": "PRODUCT",
+          "optionIndex": null,
+          "slots": {},
+          "confidence": 0.2,
+          "error": null,
+          "debug": {
+            "fallbackInput": {
+              "message": "전세대출 상담해줘",
+              "currentStepId": null
+            },
+            "fallbackOutput": {
+              "productHint": "INTEGRATED",
+              "entrySection": "PRODUCT",
+              "optionIndex": null,
+              "slots": {}
+            },
+            "reason": "LLM unavailable or mock mode; natural-language slot extraction is intentionally disabled."
+          }
+        }
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "쏠편한 전세대출은 보증기관에 따라 대출한도, 심사 기준, 보증 가입 조건이 달라질 수 있습니다. 먼저 서울보증보험(SGI), 주택도시보증공사(HUG), 한국주택금융공사(HF) 상품의 차이를 간단히 비교해드릴게요.\n\n[SGI] 서울보증보험 — 무주택자 최대 5억원 / 1주택자 최대 3억원, 기간 6~36개월\n[HUG] 주택도시보증공사 — 최대 4.5억원 (신혼·청년 90%), 기간 최대 25개월\n[HF]  주택금융공사 — 최대 2.22억원, 기간 6~36개월\n\n궁금한 점이 있으시면 입력해 주세요.\n\n1. 다음",
+      "metadata": {
+        "productCode": "INTEGRATED",
+        "modelProvider": "mock",
+        "nluSource": "mock",
+        "nluConfidence": 0.2,
+        "nluError": null,
+        "answerSource": "template",
+        "answerError": null,
+        "stepId": "PRODUCT01",
+        "section": "PRODUCT",
+        "type": "info",
+        "slots": {},
+        "trace": [
+          {
+            "stage": "NLU",
+            "summary": "사용자 발화를 상품 힌트, 섹션, 선택지, 슬롯으로 구조화",
+            "data": {
+              "source": "mock",
+              "productHint": "INTEGRATED",
+              "entrySection": "PRODUCT",
+              "optionIndex": null,
+              "slots": {},
+              "confidence": 0.2,
+              "error": null,
+              "debug": {
+                "fallbackInput": {
+                  "message": "전세대출 상담해줘",
+                  "currentStepId": null
+                },
+                "fallbackOutput": {
+                  "productHint": "INTEGRATED",
+                  "entrySection": "PRODUCT",
+                  "optionIndex": null,
+                  "slots": {}
+                },
+                "reason": "LLM unavailable or mock mode; natural-language slot extraction is intentionally disabled."
+              }
+            }
+          },
+          {
+            "stage": "FLOW_DECISION",
+            "summary": "NLU 결과와 relation flow를 기준으로 다음 step 결정",
+            "data": {
+              "phase": "start",
+              "entrySection": "PRODUCT",
+              "selectedProduct": "INTEGRATED",
+              "nextStepId": "PRODUCT01",
+              "sectionOrder": [
+                "PRODUCT"
+              ],
+              "slotStore": {}
+            }
+          },
+          {
+            "stage": "OPTION_SOURCE",
+            "summary": "현재 화면 선택지는 현재 step의 userAction에서 제공",
+            "data": {
+              "productCode": "INTEGRATED",
+              "stepId": "PRODUCT01",
+              "section": "PRODUCT",
+              "userActionType": "confirm",
+              "optionLabels": [
+                "다음"
+              ],
+              "sourcePath": "flow.steps[].userAction.options 또는 confirm label"
+            }
+          },
+          {
+            "stage": "ANSWER_GENERATION",
+            "summary": "선택된 LLM이 현재 step_source와 슬롯을 근거로 최종 상담 문장을 생성",
+            "data": {
+              "source": "template",
+              "error": null,
+              "sourceBotMessage": "쏠편한 전세대출은 보증기관에 따라 대출한도, 심사 기준, 보증 가입 조건이 달라질 수 있습니다. 먼저 서울보증보험(SGI), 주택도시보증공사(HUG), 한국주택금융공사(HF) 상품의 차이를 간단히 비교해드릴게요.\n\n[SGI] 서울보증보험 — 무주택자 최대 5억원 / 1주택자 최대 3억원, 기간 6~36개월\n[HUG] 주택도시보증공사 — 최대 4.5억원 (신혼·청년 90%), 기간 최대 25개월\n[HF]  주택금융공사 — 최대 2.22억원, 기간 6~36개월\n\n궁금한 점이 있으시면 입력해 주세요.",
+              "options": [
+                {
+                  "label": "다음"
+                }
+              ],
+              "debug": {
+                "reason": "mock provider uses source template"
+              }
+            }
+          },
+          {
+            "stage": "FINAL_ANSWER",
+            "summary": "화면에 출력할 최종 상담 메시지",
+            "data": {
+              "sessionId": "ba4a4163d4594fa2bb9f9ccbd6d2b4ca",
+              "modelProvider": "mock",
+              "productCode": "INTEGRATED",
+              "stepId": "PRODUCT01",
+              "section": "PRODUCT",
+              "type": "info",
+              "message": "쏠편한 전세대출은 보증기관에 따라 대출한도, 심사 기준, 보증 가입 조건이 달라질 수 있습니다. 먼저 서울보증보험(SGI), 주택도시보증공사(HUG), 한국주택금융공사(HF) 상품의 차이를 간단히 비교해드릴게요.\n\n[SGI] 서울보증보험 — 무주택자 최대 5억원 / 1주택자 최대 3억원, 기간 6~36개월\n[HUG] 주택도시보증공사 — 최대 4.5억원 (신혼·청년 90%), 기간 최대 25개월\n[HF]  주택금융공사 — 최대 2.22억원, 기간 6~36개월\n\n궁금한 점이 있으시면 입력해 주세요.\n\n1. 다음",
+              "options": [
+                {
+                  "label": "다음"
+                }
+              ],
+              "isTerminal": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "slots": {},
+  "flow_state": {
+    "entrySection": "PRODUCT",
+    "sectionOrder": [
+      "PRODUCT"
+    ],
+    "redirectMessage": null,
+    "redirectShown": false
+  },
+  "is_terminal": false
+}

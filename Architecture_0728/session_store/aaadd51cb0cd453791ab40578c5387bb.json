@@ -1,0 +1,74 @@
+{
+  "session_id": "aaadd51cb0cd453791ab40578c5387bb",
+  "product_code": "INTEGRATED",
+  "model_provider": "openai",
+  "current_step_id": null,
+  "history": [
+    {
+      "role": "user",
+      "content": "저 육아휴직 중인데 전세대출 되나요?",
+      "metadata": {
+        "syntheticPolicy": {
+          "type": "out_of_scope_handoff",
+          "details": {
+            "category": "employment",
+            "matched": "육아휴직"
+          }
+        }
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "말씀하신 '육아휴직' 관련 재직·소득 요건은(는) 원본 상담 자료로는 충족 여부를 확정하기 어렵습니다.\n\n재직 유지 여부와 소득 증빙(재직증명서·소득금액증명원 등) 가능 여부에 따라 판단이 달라질 수 있어 비대면으로는 진행이 어렵습니다. 자세한 신청 가능 여부는 영업점 또는 상담원을 통해 확인해 주세요.",
+      "metadata": {
+        "productCode": "INTEGRATED",
+        "modelProvider": "openai",
+        "answerSource": "synthetic-policy:terminal-action",
+        "answerError": null,
+        "stepId": null,
+        "section": "APPLY",
+        "type": "terminal",
+        "slots": {},
+        "syntheticPolicy": {
+          "type": "out_of_scope_handoff",
+          "reason": "APPLY step has terminal choices without nextStepId in original JSON",
+          "details": {
+            "category": "employment",
+            "matched": "육아휴직"
+          }
+        },
+        "trace": [
+          {
+            "stage": "TERMINAL_ACTION",
+            "summary": "원본 APPLY terminal 선택지에 nextStepId가 없어 엔진 정책으로 종료 응답 처리",
+            "data": {
+              "policyType": "out_of_scope_handoff",
+              "details": {
+                "category": "employment",
+                "matched": "육아휴직"
+              }
+            }
+          },
+          {
+            "stage": "FINAL_ANSWER",
+            "summary": "화면에 출력할 최종 상담 메시지",
+            "data": {
+              "sessionId": "aaadd51cb0cd453791ab40578c5387bb",
+              "modelProvider": "openai",
+              "productCode": "INTEGRATED",
+              "stepId": null,
+              "section": "APPLY",
+              "type": "terminal",
+              "message": "말씀하신 '육아휴직' 관련 재직·소득 요건은(는) 원본 상담 자료로는 충족 여부를 확정하기 어렵습니다.\n\n재직 유지 여부와 소득 증빙(재직증명서·소득금액증명원 등) 가능 여부에 따라 판단이 달라질 수 있어 비대면으로는 진행이 어렵습니다. 자세한 신청 가능 여부는 영업점 또는 상담원을 통해 확인해 주세요.",
+              "options": [],
+              "isTerminal": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "slots": {},
+  "flow_state": {},
+  "is_terminal": true
+}

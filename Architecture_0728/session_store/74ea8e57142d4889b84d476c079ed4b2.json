@@ -1,0 +1,535 @@
+{
+  "session_id": "74ea8e57142d4889b84d476c079ed4b2",
+  "product_code": "INTEGRATED",
+  "model_provider": "mock",
+  "current_step_id": "INTEGRATED_EMPLOYMENT_INCOME",
+  "history": [
+    {
+      "role": "user",
+      "content": "전세대출 상담해줘",
+      "metadata": {
+        "entrySection": "PRODUCT",
+        "nlu": {
+          "source": "mock",
+          "productHint": "INTEGRATED",
+          "entrySection": "PRODUCT",
+          "optionIndex": null,
+          "slots": {},
+          "confidence": 0.2,
+          "error": null,
+          "debug": {
+            "fallbackInput": {
+              "message": "전세대출 상담해줘",
+              "currentStepId": null
+            },
+            "fallbackOutput": {
+              "productHint": "INTEGRATED",
+              "entrySection": "PRODUCT",
+              "optionIndex": null,
+              "slots": {}
+            },
+            "reason": "LLM unavailable or mock mode; natural-language slot extraction is intentionally disabled."
+          }
+        }
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "쏠편한 전세대출은 보증기관에 따라 대출한도, 심사 기준, 보증 가입 조건이 달라질 수 있습니다. 먼저 서울보증보험(SGI), 주택도시보증공사(HUG), 한국주택금융공사(HF) 상품의 차이를 간단히 비교해드릴게요.\n\n[SGI] 서울보증보험 — 무주택자 최대 5억원 / 1주택자 최대 3억원, 기간 6~36개월\n[HUG] 주택도시보증공사 — 최대 4.5억원 (신혼·청년 90%), 기간 최대 25개월\n[HF]  주택금융공사 — 최대 2.22억원, 기간 6~36개월\n\n궁금한 점이 있으시면 입력해 주세요.\n\n1. 다음",
+      "metadata": {
+        "productCode": "INTEGRATED",
+        "modelProvider": "mock",
+        "nluSource": "mock",
+        "nluConfidence": 0.2,
+        "nluError": null,
+        "answerSource": "template",
+        "answerError": null,
+        "stepId": "PRODUCT01",
+        "section": "PRODUCT",
+        "type": "info",
+        "slots": {},
+        "trace": [
+          {
+            "stage": "NLU",
+            "summary": "사용자 발화를 상품 힌트, 섹션, 선택지, 슬롯으로 구조화",
+            "data": {
+              "source": "mock",
+              "productHint": "INTEGRATED",
+              "entrySection": "PRODUCT",
+              "optionIndex": null,
+              "slots": {},
+              "confidence": 0.2,
+              "error": null,
+              "debug": {
+                "fallbackInput": {
+                  "message": "전세대출 상담해줘",
+                  "currentStepId": null
+                },
+                "fallbackOutput": {
+                  "productHint": "INTEGRATED",
+                  "entrySection": "PRODUCT",
+                  "optionIndex": null,
+                  "slots": {}
+                },
+                "reason": "LLM unavailable or mock mode; natural-language slot extraction is intentionally disabled."
+              }
+            }
+          },
+          {
+            "stage": "FLOW_DECISION",
+            "summary": "NLU 결과와 relation flow를 기준으로 다음 step 결정",
+            "data": {
+              "phase": "start",
+              "entrySection": "PRODUCT",
+              "selectedProduct": "INTEGRATED",
+              "nextStepId": "PRODUCT01",
+              "sectionOrder": [
+                "PRODUCT"
+              ],
+              "slotStore": {}
+            }
+          },
+          {
+            "stage": "OPTION_SOURCE",
+            "summary": "현재 화면 선택지는 현재 step의 userAction에서 제공",
+            "data": {
+              "productCode": "INTEGRATED",
+              "stepId": "PRODUCT01",
+              "section": "PRODUCT",
+              "userActionType": "confirm",
+              "optionLabels": [
+                "다음"
+              ],
+              "sourcePath": "flow.steps[].userAction.options 또는 confirm label"
+            }
+          },
+          {
+            "stage": "ANSWER_GENERATION",
+            "summary": "선택된 LLM이 현재 step_source와 슬롯을 근거로 최종 상담 문장을 생성",
+            "data": {
+              "source": "template",
+              "error": null,
+              "sourceBotMessage": "쏠편한 전세대출은 보증기관에 따라 대출한도, 심사 기준, 보증 가입 조건이 달라질 수 있습니다. 먼저 서울보증보험(SGI), 주택도시보증공사(HUG), 한국주택금융공사(HF) 상품의 차이를 간단히 비교해드릴게요.\n\n[SGI] 서울보증보험 — 무주택자 최대 5억원 / 1주택자 최대 3억원, 기간 6~36개월\n[HUG] 주택도시보증공사 — 최대 4.5억원 (신혼·청년 90%), 기간 최대 25개월\n[HF]  주택금융공사 — 최대 2.22억원, 기간 6~36개월\n\n궁금한 점이 있으시면 입력해 주세요.",
+              "options": [
+                {
+                  "label": "다음"
+                }
+              ],
+              "debug": {
+                "reason": "mock provider uses source template"
+              }
+            }
+          },
+          {
+            "stage": "FINAL_ANSWER",
+            "summary": "화면에 출력할 최종 상담 메시지",
+            "data": {
+              "sessionId": "74ea8e57142d4889b84d476c079ed4b2",
+              "modelProvider": "mock",
+              "productCode": "INTEGRATED",
+              "stepId": "PRODUCT01",
+              "section": "PRODUCT",
+              "type": "info",
+              "message": "쏠편한 전세대출은 보증기관에 따라 대출한도, 심사 기준, 보증 가입 조건이 달라질 수 있습니다. 먼저 서울보증보험(SGI), 주택도시보증공사(HUG), 한국주택금융공사(HF) 상품의 차이를 간단히 비교해드릴게요.\n\n[SGI] 서울보증보험 — 무주택자 최대 5억원 / 1주택자 최대 3억원, 기간 6~36개월\n[HUG] 주택도시보증공사 — 최대 4.5억원 (신혼·청년 90%), 기간 최대 25개월\n[HF]  주택금융공사 — 최대 2.22억원, 기간 6~36개월\n\n궁금한 점이 있으시면 입력해 주세요.\n\n1. 다음",
+              "options": [
+                {
+                  "label": "다음"
+                }
+              ],
+              "isTerminal": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "role": "user",
+      "content": "다음",
+      "metadata": {
+        "nlu": {
+          "source": "option:deterministic",
+          "productHint": "",
+          "entrySection": "",
+          "optionIndex": 1,
+          "slots": {},
+          "confidence": 1.0,
+          "error": null,
+          "debug": {
+            "reason": "message matched the current step option without LLM slot extraction",
+            "optionIndex": 1
+          }
+        },
+        "slotNlu": {
+          "source": "mock",
+          "productHint": "INTEGRATED",
+          "entrySection": "PRODUCT",
+          "optionIndex": 1,
+          "slots": {},
+          "confidence": 0.5,
+          "error": null,
+          "debug": {
+            "fallbackInput": {
+              "message": "다음",
+              "currentStepId": "PRODUCT01"
+            },
+            "fallbackOutput": {
+              "productHint": "INTEGRATED",
+              "entrySection": "PRODUCT",
+              "optionIndex": 1,
+              "slots": {}
+            },
+            "reason": "LLM unavailable or mock mode; natural-language slot extraction is intentionally disabled."
+          }
+        }
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "원하시는 전세대출 상담 상품을 선택해주세요. 상품을 잘 모르셔도 통합 상담을 통해 조건에 맞는 상품을 추천받으실 수 있습니다.\n\n1. 쏠편한 전세대출 통합 상담\n2. 쏠편한 전세대출(주택도시보증) 상담\n3. 쏠편한 전세대출(서울보증보험) 상담\n4. 쏠편한 전세대출(주택금융공사) 상담",
+      "metadata": {
+        "productCode": "INTEGRATED",
+        "modelProvider": "mock",
+        "nluSource": "option:deterministic",
+        "nluConfidence": 1.0,
+        "nluError": null,
+        "answerSource": "template",
+        "answerError": null,
+        "stepId": "PRODUCT02",
+        "section": "PRODUCT",
+        "type": "question",
+        "slots": {},
+        "trace": [
+          {
+            "stage": "NLU",
+            "summary": "사용자 발화를 상품 힌트, 섹션, 선택지, 슬롯으로 구조화",
+            "data": {
+              "source": "option:deterministic",
+              "productHint": "",
+              "entrySection": "",
+              "optionIndex": 1,
+              "slots": {},
+              "confidence": 1.0,
+              "error": null,
+              "debug": {
+                "reason": "message matched the current step option without LLM slot extraction",
+                "optionIndex": 1
+              }
+            }
+          },
+          {
+            "stage": "FLOW_DECISION",
+            "summary": "NLU 결과와 relation flow를 기준으로 다음 step 결정",
+            "data": {
+              "phase": "reply",
+              "previousStepId": "PRODUCT01",
+              "resolverMessage": "1",
+              "matchedNextStepId": "PRODUCT02",
+              "autoSkippedSteps": [],
+              "slotStore": {}
+            }
+          },
+          {
+            "stage": "OPTION_SOURCE",
+            "summary": "현재 화면 선택지는 현재 step의 userAction에서 제공",
+            "data": {
+              "productCode": "INTEGRATED",
+              "stepId": "PRODUCT02",
+              "section": "PRODUCT",
+              "userActionType": "select",
+              "optionLabels": [
+                "쏠편한 전세대출 통합 상담",
+                "쏠편한 전세대출(주택도시보증) 상담",
+                "쏠편한 전세대출(서울보증보험) 상담",
+                "쏠편한 전세대출(주택금융공사) 상담"
+              ],
+              "sourcePath": "flow.steps[].userAction.options 또는 confirm label"
+            }
+          },
+          {
+            "stage": "ANSWER_GENERATION",
+            "summary": "선택된 LLM이 현재 step_source와 슬롯을 근거로 최종 상담 문장을 생성",
+            "data": {
+              "source": "template",
+              "error": null,
+              "sourceBotMessage": "원하시는 전세대출 상담 상품을 선택해주세요. 상품을 잘 모르셔도 통합 상담을 통해 조건에 맞는 상품을 추천받으실 수 있습니다.",
+              "options": [
+                {
+                  "label": "쏠편한 전세대출 통합 상담"
+                },
+                {
+                  "label": "쏠편한 전세대출(주택도시보증) 상담"
+                },
+                {
+                  "label": "쏠편한 전세대출(서울보증보험) 상담"
+                },
+                {
+                  "label": "쏠편한 전세대출(주택금융공사) 상담"
+                }
+              ],
+              "debug": {
+                "reason": "mock provider uses source template"
+              }
+            }
+          },
+          {
+            "stage": "FINAL_ANSWER",
+            "summary": "화면에 출력할 최종 상담 메시지",
+            "data": {
+              "sessionId": "74ea8e57142d4889b84d476c079ed4b2",
+              "modelProvider": "mock",
+              "productCode": "INTEGRATED",
+              "stepId": "PRODUCT02",
+              "section": "PRODUCT",
+              "type": "question",
+              "message": "원하시는 전세대출 상담 상품을 선택해주세요. 상품을 잘 모르셔도 통합 상담을 통해 조건에 맞는 상품을 추천받으실 수 있습니다.\n\n1. 쏠편한 전세대출 통합 상담\n2. 쏠편한 전세대출(주택도시보증) 상담\n3. 쏠편한 전세대출(서울보증보험) 상담\n4. 쏠편한 전세대출(주택금융공사) 상담",
+              "options": [
+                {
+                  "label": "쏠편한 전세대출 통합 상담"
+                },
+                {
+                  "label": "쏠편한 전세대출(주택도시보증) 상담"
+                },
+                {
+                  "label": "쏠편한 전세대출(서울보증보험) 상담"
+                },
+                {
+                  "label": "쏠편한 전세대출(주택금융공사) 상담"
+                }
+              ],
+              "isTerminal": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "role": "user",
+      "content": "1",
+      "metadata": {
+        "nlu": {
+          "source": "option:deterministic",
+          "productHint": "",
+          "entrySection": "",
+          "optionIndex": 1,
+          "slots": {},
+          "confidence": 1.0,
+          "error": null,
+          "debug": {
+            "reason": "message matched the current step option without LLM slot extraction",
+            "optionIndex": 1
+          }
+        },
+        "slotNlu": {
+          "source": "mock",
+          "productHint": "INTEGRATED",
+          "entrySection": "PRODUCT",
+          "optionIndex": 1,
+          "slots": {},
+          "confidence": 0.5,
+          "error": null,
+          "debug": {
+            "fallbackInput": {
+              "message": "1",
+              "currentStepId": "PRODUCT02"
+            },
+            "fallbackOutput": {
+              "productHint": "INTEGRATED",
+              "entrySection": "PRODUCT",
+              "optionIndex": 1,
+              "slots": {}
+            },
+            "reason": "LLM unavailable or mock mode; natural-language slot extraction is intentionally disabled."
+          }
+        }
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "조건에 맞는 전세대출 상품을 추천해드리기 위해 먼저 공통 조건을 확인하겠습니다.\n\n1년 이상 임대차계약을 체결하고, 임차보증금의 5% 이상을 지급하셨나요? 계약 체결 및 보증금 지급을 하지 않으셔도 상담은 가능합니다.\n\n1. 네\n2. 아니지만 상담을 계속 할게요\n3. 아니요. 계약 체결 및 보증금을 지급한 후 상담하겠습니다.",
+      "metadata": {
+        "productCode": "INTEGRATED",
+        "modelProvider": "mock",
+        "nluSource": null,
+        "nluConfidence": null,
+        "nluError": null,
+        "answerSource": "fewshot:FS04",
+        "answerError": null,
+        "stepId": "FS04_INTEGRATED_COMMON_CONDITION",
+        "section": "CUSTOMER",
+        "type": "question",
+        "slots": {},
+        "trace": [
+          {
+            "stage": "FLOW_DECISION",
+            "summary": "통합 상담 선택을 원본 few-shot FS04 공통 조건 확인으로 연결",
+            "data": {
+              "phase": "integrated_route",
+              "previousStepId": "PRODUCT02",
+              "resolverMessage": "1",
+              "matchedNextStepId": "FS04_INTEGRATED_COMMON_CONDITION",
+              "source": "SystemPrompt.txt + filled slots",
+              "slotStore": {}
+            }
+          },
+          {
+            "stage": "OPTION_SOURCE",
+            "summary": "현재 화면 선택지는 fewshot_jeonsae_loan.json FS04에서 제공",
+            "data": {
+              "productCode": "INTEGRATED",
+              "stepId": "FS04_INTEGRATED_COMMON_CONDITION",
+              "section": "CUSTOMER",
+              "userActionType": "select",
+              "optionLabels": [
+                "네",
+                "아니지만 상담을 계속 할게요",
+                "아니요. 계약 체결 및 보증금을 지급한 후 상담하겠습니다."
+              ],
+              "sourcePath": "fewshots[id=FS04].turns[-1].content"
+            }
+          },
+          {
+            "stage": "FINAL_ANSWER",
+            "summary": "화면에 출력할 최종 상담 메시지",
+            "data": {
+              "sessionId": "74ea8e57142d4889b84d476c079ed4b2",
+              "modelProvider": "mock",
+              "productCode": "INTEGRATED",
+              "stepId": "FS04_INTEGRATED_COMMON_CONDITION",
+              "section": "CUSTOMER",
+              "type": "question",
+              "message": "조건에 맞는 전세대출 상품을 추천해드리기 위해 먼저 공통 조건을 확인하겠습니다.\n\n1년 이상 임대차계약을 체결하고, 임차보증금의 5% 이상을 지급하셨나요? 계약 체결 및 보증금 지급을 하지 않으셔도 상담은 가능합니다.",
+              "options": [
+                {
+                  "label": "네"
+                },
+                {
+                  "label": "아니지만 상담을 계속 할게요"
+                },
+                {
+                  "label": "아니요. 계약 체결 및 보증금을 지급한 후 상담하겠습니다."
+                }
+              ],
+              "isTerminal": false,
+              "answerSource": "fewshot:FS04"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "role": "user",
+      "content": "임대차계약은 했고 보증금 5%도 지급했어요",
+      "metadata": {
+        "integratedRoute": {
+          "previousStepId": "FS04_INTEGRATED_COMMON_CONDITION",
+          "source": "SystemPrompt.txt + fewshot_jeonsae_loan.json",
+          "nlu": {
+            "source": "mock",
+            "productHint": "INTEGRATED",
+            "entrySection": "HOUSING",
+            "optionIndex": null,
+            "slots": {},
+            "confidence": 0.2,
+            "error": null,
+            "debug": {
+              "fallbackInput": {
+                "message": "임대차계약은 했고 보증금 5%도 지급했어요",
+                "currentStepId": "FS04_INTEGRATED_COMMON_CONDITION"
+              },
+              "fallbackOutput": {
+                "productHint": "INTEGRATED",
+                "entrySection": "HOUSING",
+                "optionIndex": null,
+                "slots": {}
+              },
+              "reason": "LLM unavailable or mock mode; natural-language slot extraction is intentionally disabled."
+            }
+          }
+        }
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "상품별 재직·소득 조건 확인을 위해 현재 재직 또는 소득 증빙 유형을 선택해주세요.\n\n1. 1년 이상 재직중인 직장인이에요.\n2. 개인사업자로 소득금액증명원 스크래핑이 가능해요.\n3. 둘 다 해당하지 않아요.",
+      "metadata": {
+        "productCode": "INTEGRATED",
+        "modelProvider": "mock",
+        "nluSource": null,
+        "nluConfidence": null,
+        "nluError": null,
+        "answerSource": "combined-json:employment-income",
+        "answerError": null,
+        "stepId": "INTEGRATED_EMPLOYMENT_INCOME",
+        "section": "CUSTOMER",
+        "type": "question",
+        "slots": {},
+        "trace": [
+          {
+            "stage": "FLOW_DECISION",
+            "summary": "통합 상담 선택을 원본 few-shot FS04 공통 조건 확인으로 연결",
+            "data": {
+              "phase": "integrated_virtual_reply",
+              "previousStepId": "FS04_INTEGRATED_COMMON_CONDITION",
+              "resolverMessage": "임대차계약은 했고 보증금 5%도 지급했어요",
+              "matchedNextStepId": "INTEGRATED_EMPLOYMENT_INCOME",
+              "source": "SystemPrompt.txt section 5, fewshot operatingRules",
+              "slotStore": {}
+            }
+          },
+          {
+            "stage": "OPTION_SOURCE",
+            "summary": "현재 화면 선택지는 fewshot_jeonsae_loan.json FS04에서 제공",
+            "data": {
+              "productCode": "INTEGRATED",
+              "stepId": "INTEGRATED_EMPLOYMENT_INCOME",
+              "section": "CUSTOMER",
+              "userActionType": "select",
+              "optionLabels": [
+                "1년 이상 재직중인 직장인이에요.",
+                "개인사업자로 소득금액증명원 스크래핑이 가능해요.",
+                "둘 다 해당하지 않아요."
+              ],
+              "sourcePath": "HF CUSTOMER02_01 + SGI CUSTOMER02 재직/소득 조건"
+            }
+          },
+          {
+            "stage": "FINAL_ANSWER",
+            "summary": "화면에 출력할 최종 상담 메시지",
+            "data": {
+              "sessionId": "74ea8e57142d4889b84d476c079ed4b2",
+              "modelProvider": "mock",
+              "productCode": "INTEGRATED",
+              "stepId": "INTEGRATED_EMPLOYMENT_INCOME",
+              "section": "CUSTOMER",
+              "type": "question",
+              "message": "상품별 재직·소득 조건 확인을 위해 현재 재직 또는 소득 증빙 유형을 선택해주세요.",
+              "options": [
+                {
+                  "label": "1년 이상 재직중인 직장인이에요."
+                },
+                {
+                  "label": "개인사업자로 소득금액증명원 스크래핑이 가능해요."
+                },
+                {
+                  "label": "둘 다 해당하지 않아요."
+                }
+              ],
+              "isTerminal": false,
+              "answerSource": "combined-json:employment-income"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "slots": {},
+  "flow_state": {
+    "entrySection": "PRODUCT",
+    "sectionOrder": [
+      "PRODUCT"
+    ],
+    "redirectMessage": null,
+    "redirectShown": false
+  },
+  "is_terminal": false
+}

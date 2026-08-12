@@ -1,0 +1,938 @@
+{
+  "version": "0.2.0",
+  "name": "jeonsae-loan-executable-spec-overlay",
+
+  "principles": [
+    "원본 combined JSON/fewshot/Q&A 문구는 변경하지 않는다.",
+    "overlay는 실행 의미만 제공한다.",
+    "단순 소득증빙 가능은 소득금액증명원 스크래핑 가능으로 간주하지 않는다.",
+    "이미 수집된 slot은 동일한 조건 질문을 재질문하지 않고 다음 단계로 이동할 수 있다."
+  ],
+
+  "slotValidation": [
+    {
+      "slot": "income_certificate_scraping_available",
+      "value": true,
+      "requiresAllTerms": ["소득금액증명원", "스크래핑"],
+      "sourcePath": "HF_combined.json > CUSTOMER02_01 > option[1].label; spec_overlay.json > virtualSteps[OV_INT_INCOME].options[1].requiresAllTerms",
+      "fallback": "두 단어 중 하나만 포함된 경우 inferred 상태로 처리 후 '소득금액증명원 스크래핑이 가능하신가요?' 재확인 요청. confirmed 전환 전까지 income_certificate_scraping_available 라우팅 불가."
+    }
+  ],
+
+  "slotLifecycle": {
+    "description": "슬롯이 수집되어 라우팅에 사용되기까지의 상태·잠금 규칙. state는 값의 신뢰도, locked는 라우팅 사용 여부를 분리하여 관리한다.",
+    "states": {
+      "unknown":       "해당 step을 아직 통과하지 않았거나 사용자 응답이 없는 상태. 라우팅 불가.",
+      "inferred":      "NLU가 선택지에 의미상 근접하게 추론했으나 버튼 선택이나 requiresAllTerms를 통과하지 않은 상태. 라우팅 불가.",
+      "confirmed":     "버튼 명시 선택 또는 requiresAllTerms 전체 통과로 값이 확정된 상태. 라우팅 가능. 재질문 건너뜀 가능.",
+      "contradicted":  "동일 슬롯에 대해 모순된 신호가 감지된 상태(예: 직장인이라 했다가 사업자 소득으로 신청하겠다고 한 경우). 라우팅 불가. fallbackRules.slotAmbiguity 처리 후 confirmed 또는 unknown으로 전이."
+    },
+    "lockedFlag": {
+      "field": "slot.locked",
+      "type": "boolean",
+      "default": false,
+      "description": "confirmed 상태의 슬롯이 실제 nextStepId 결정(라우팅)에 사용된 순간 true로 설정. state와 독립적으로 관리.",
+      "setCondition": "slot.state === 'confirmed' && 해당 step의 userAction 결과로 nextStepId가 결정되는 시점",
+      "immutability": "slot.locked === true인 슬롯은 세션 내 state 변경 및 값 재설정 불가. 재설정이 필요하면 상담 재시작."
+    },
+    "routingEligibility": {
+      "unknown":      false,
+      "inferred":     false,
+      "confirmed":    true,
+      "contradicted": false,
+      "note": "라우팅 평가는 slot.state === 'confirmed'인 슬롯만 대상으로 한다. slot.locked 여부는 라우팅 가능 여부에 영향을 주지 않는다."
+    },
+    "transitions": {
+      "unknown → inferred":       "NLU가 사용자 자연어 응답을 선택지 중 하나에 의미상 근접하게 매핑했으나 명시적 버튼 선택이나 requiresAllTerms 전체 통과 없이 답변된 경우",
+      "unknown → confirmed":      "버튼 명시 선택 또는 requiresAllTerms 전체 통과",
+      "inferred → confirmed":     "fallbackRules.slotAmbiguity 절차에 따른 재확인 후 버튼 선택",
+      "inferred → unknown":       "재확인 질문에 응답하지 않거나 다른 주제로 이탈한 경우 — midFlowInterrupt 처리",
+      "inferred → contradicted":  "재확인 결과 기존 inferred 값과 모순되는 새로운 응답이 감지된 경우",
+      "confirmed → contradicted": "이미 confirmed된 슬롯에 대해 이후 발화에서 모순 신호가 감지된 경우 (단, slot.locked === true이면 전이 불가)",
+      "contradicted → confirmed": "fallbackRules.slotAmbiguity 절차에 따른 재확인 후 버튼 선택으로 값 재확정",
+      "contradicted → unknown":   "재확인 질문에서 사용자가 기존 응답을 모두 철회한 경우",
+      "* → locked(flag)":         "slot.state === 'confirmed'인 슬롯이 nextStepId 결정에 사용된 시점에 slot.locked = true 설정. state 자체는 confirmed 유지."
+    },
+    "reusePolicy": {
+      "skipCondition": "slot.state === 'confirmed'",
+      "skipAction": "botMessage 출력 없이 확인된 semanticValue와 일치하는 option의 nextStepId로 즉시 이동",
+      "scopeNote": "재사용 판단은 통합 상담(INTEGRATED) → 상품별 플로우 전환 후 공통 슬롯 스텝에도 동일 적용. slot.locked 여부와 무관하게 confirmed이면 skip.",
+      "sourcePath": "spec_overlay.json > principles[3]",
+      "traceAction": "skipEvent 발생 — traceSchema.skipEvent 참조"
+    }
+  },
+
+  "routingRules": [
+    {
+      "ruleId": "RR_01",
+      "description": "재직·소득 조건 미충족 시 HF·SGI 제외",
+      "slot": "employment_income_type",
+      "value": "none",
+      "effect": "excludes",
+      "products": ["HF", "SGI"],
+      "remainingProducts": ["HUG"],
+      "sourcePath": "HF_combined.json > CUSTOMER02_01 > option[2].nextStepId=CUSTOMER03_02(ineligible); SGI_combined.json > CUSTOMER02 > option[2].nextStepId=CUSTOMER03_02(ineligible)",
+      "note": "HUG는 재직·소득 조건을 별도로 요구하지 않음. 통합 상담에서 employment_income_type=none이면 PRODUCT_SELECT로 바로 이동하여 HUG 선택 유도",
+      "integratedFlowAction": "CUSTOMER02_01 > option[2] → nextStepId: PRODUCT_SELECT (공동임차인·주택보유수 확인 스킵)"
+    },
+    {
+      "ruleId": "RR_02",
+      "description": "공동임차인인 경우 HUG·HF 취급 불가, SGI 비대면 불가",
+      "slot": "co_tenant",
+      "value": true,
+      "effect_HUG": "excludes",
+      "effect_HF": "excludes",
+      "effect_SGI": "non_digital",
+      "sourcePath": "HUG_combined.json > CUSTOMER04_02.botMessage; HF_combined.json > CUSTOMER05_02.botMessage; SGI_combined.json > CUSTOMER01_01.botMessage(비대면 제한 사항 목록 2번째 항목)",
+      "note": "통합 플로우에서는 슬롯만 수집하고 계속 진행. 실제 취급 불가/비대면 불가 안내는 각 상품 플로우 내에서 처리.",
+      "integratedFlowAction": "CUSTOMER03 양쪽 option 모두 CUSTOMER04로 이동 (즉시 terminal 없음)"
+    },
+    {
+      "ruleId": "RR_03",
+      "description": "2주택자 이상 전 상품 불가",
+      "slot": "home_ownership",
+      "value": "2주택",
+      "effect": "excludes",
+      "products": ["HUG", "SGI", "HF"],
+      "sourcePath": "HUG_combined.json > CUSTOMER07_02.botMessage; SGI_combined.json > CUSTOMER06_02.botMessage; HF_combined.json > CUSTOMER06_02.botMessage",
+      "integratedFlowAction": "CUSTOMER04 > option[2주택자] → nextStepId: CUSTOMER04_02 (ineligible terminal)"
+    },
+    {
+      "ruleId": "RR_04",
+      "description": "1주택자 보유 주택이 현재도 규제지역이면 전 상품 불가",
+      "slot": "regulated_area_current",
+      "value": true,
+      "precondition": "home_ownership === '1주택'",
+      "effect": "excludes",
+      "products": ["HUG", "SGI", "HF"],
+      "sourcePath": "HUG_combined.json > CUSTOMER07.botMessage; SGI_combined.json > CUSTOMER07.botMessage; HF_combined.json > CUSTOMER07.botMessage",
+      "integratedFlowAction": "CUSTOMER05_01 > option[아니요] → nextStepId: CUSTOMER05_02 (ineligible terminal)"
+    },
+    {
+      "ruleId": "RR_05",
+      "description": "기타 주택은 SGI 취급 불가",
+      "slot": "housing_type",
+      "value": "기타 주택",
+      "effect": "excludes",
+      "products": ["SGI"],
+      "remainingProducts": ["HUG", "HF"],
+      "sourcePath": "SGI_combined.json > HOUSING02_03.botMessage; SGI_combined.json > relation.terminalMap[HOUSING02_03]",
+      "note": "HUG·HF는 기타 주택도 접수 가능하나 현장 조사 후 대출 대상 여부 확인이 필요할 수 있음",
+      "integratedFlowAction": "HOUSING01 > option[기타 주택] → nextStepId: PRODUCT_SELECT (SGI는 PRODUCT_SELECT 선택지에서 제외 권고)"
+    }
+  ],
+
+  "fallbackRules": {
+    "slotAmbiguity": {
+      "description": "사용자의 자연어 응답이 선택지에 명확히 매핑되지 않는 경우",
+      "trigger": "응답 텍스트가 어떤 option.label과도 직접 일치하지 않고, requiresAllTerms 조건이 부분만 충족된 경우",
+      "action": "set_inferred_and_reconfirm",
+      "steps": [
+        "1. 응답에서 의미적으로 가장 근접한 option을 후보로 inferred 상태로 설정",
+        "2. '○○(inferred 후보)으로 이해했는데, 맞으신가요?' 형태로 재확인 질문 출력",
+        "3. 사용자가 확인하면 confirmed로 전이, 아니면 원래 선택지 다시 제시 (unknown으로 리셋)"
+      ],
+      "example": "사용자: '직장 다니고 있어요' → employment_income_type inferred=employee_1y → '현 직장에서 1년 이상 재직 중이신가요?' 재확인",
+      "traceAction": "fallbackEvent(fallbackType=slotAmbiguity) 기록"
+    },
+    "midFlowInterrupt": {
+      "description": "플로우 진행 중 사용자가 현재 step과 무관한 질문을 입력하는 경우",
+      "trigger": "현재 step의 userAction.type이 'select'인데 사용자 입력이 어느 option에도 매핑되지 않으며 문의 의도가 감지될 때",
+      "action": "answer_and_offer_resume",
+      "steps": [
+        "1. 사용자 질문에 답변",
+        "2. '이전 상담을 계속 진행하시겠어요?' 안내 출력",
+        "3. 사용자가 동의하면 마지막으로 완료된 stepId의 nextStepId부터 재개",
+        "4. 재개 시 confirmed(locked 포함) 슬롯은 그대로 유지"
+      ],
+      "statePreservation": "confirmed 슬롯(slot.locked 여부 무관) 전체 유지. inferred 슬롯은 interrupt 전 마지막 상태 유지.",
+      "resumePoint": "중단 시점의 현재 stepId (아직 완료되지 않았으므로 해당 step 재출력)",
+      "traceAction": "fallbackEvent(fallbackType=midFlowInterrupt) 기록"
+    },
+    "productFlowReentry": {
+      "description": "통합 상담에서 상품 플로우로 전환 후, 이미 confirmed 상태(slot.locked 여부 무관)인 공통 슬롯을 묻는 스텝에 도달한 경우",
+      "trigger": "step의 fills 목록에 confirmed 상태(slot.locked 여부 무관)의 슬롯이 포함된 경우",
+      "action": "skip_step",
+      "skipLogic": [
+        "1. step.fills의 슬롯 중 state === 'confirmed'인 것을 모두 확인",
+        "2. 해당 슬롯 값과 일치하는 option의 semanticValue를 찾아 nextStepId 결정",
+        "3. botMessage 출력 없이 nextStepId로 이동",
+        "4. 일치하는 option이 없거나 fills가 복수이고 값이 충돌하는 경우 → step 재출력 후 재확인"
+      ],
+      "sourcePath": "spec_overlay.json > principles[3]; spec_overlay.json > slotLifecycle.reusePolicy",
+      "traceAction": "skipEvent 기록 (skippedStepId, reusedSlot 포함)"
+    },
+    "noEligibleProduct": {
+      "description": "routingRules 적용 결과 신청 가능한 상품이 없는 경우",
+      "trigger": "수집된 슬롯에 대해 routingRules를 평가한 결과 모든 상품이 excluded 상태",
+      "action": "show_ineligible_terminal",
+      "preferredTerminalStepId": "INTEGRATED_combined.json > CUSTOMER04_02 또는 CUSTOMER05_02",
+      "message": "현재 입력하신 조건으로는 전세대출 상담을 계속하기 어렵습니다. 다른 도움이 필요하신가요?",
+      "sourcePath": "INTEGRATED_combined.json > CUSTOMER04_02.botMessage; INTEGRATED_combined.json > CUSTOMER05_02.botMessage",
+      "traceAction": "fallbackEvent(fallbackType=noEligibleProduct) + routingEvent(selectedProduct=none) 기록"
+    }
+  },
+
+  "traceSchema": {
+    "description": "각 판단 시점에 실행 엔진이 trace에 남겨야 할 최소 필드 정의. 판단 근거 추적 및 디버깅에 사용.",
+    "events": {
+      "slotConfirmEvent": {
+        "eventType": "slot_confirmed",
+        "when": "슬롯이 inferred → confirmed 또는 unknown → confirmed 전이 시",
+        "fields": {
+          "eventType":          "\"slot_confirmed\"",
+          "stepId":             "판단이 발생한 stepId",
+          "slotName":           "확정된 슬롯 이름 (예: employment_income_type)",
+          "slotValue":          "확정된 슬롯 값 (예: employee_1y)",
+          "confirmationBasis":  "\"button_select\" | \"requiresAllTerms_passed\" | \"inferred_reconfirmed\"",
+          "sourcePath":         "해당 판단의 근거가 되는 파일 경로 (예: HF_combined.json > CUSTOMER02_01 > option[1])",
+          "productCode":        "현재 활성 플로우 코드 (\"INTEGRATED\" | \"HUG\" | \"SGI\" | \"HF\")"
+        }
+      },
+      "routingEvent": {
+        "eventType": "product_routed",
+        "when": "PRODUCT02 또는 PRODUCT_SELECT에서 상품별 플로우로 전환 결정 시",
+        "fields": {
+          "eventType":           "\"product_routed\"",
+          "fromStepId":          "분기가 발생한 stepId",
+          "selectedProduct":     "선택된 상품 코드 (\"HUG\" | \"SGI\" | \"HF\" | \"none\")",
+          "targetFile":          "전환되는 combined JSON 파일명",
+          "targetEntryStepId":   "진입 stepId (통상 PRODUCT01)",
+          "inheritedSlots":      "confirmed 상태(slot.locked 여부 무관)로 이월되는 슬롯 이름·값 목록",
+          "appliedRoutingRules": "판단에 적용된 routingRules ruleId 목록 (예: [\"RR_01\", \"RR_03\"])",
+          "excludedProducts":    "routingRules에 의해 제외된 상품 목록"
+        }
+      },
+      "skipEvent": {
+        "eventType": "step_skipped",
+        "when": "slotLifecycle.reusePolicy 또는 fallbackRules.productFlowReentry에 의해 step이 건너뛰어질 때",
+        "fields": {
+          "eventType":      "\"step_skipped\"",
+          "skippedStepId":  "건너뛴 stepId",
+          "reason":         "\"confirmed_slot_reuse\"",
+          "reusedSlots":    "재사용된 슬롯 이름·값 목록",
+          "resumedStepId":  "이동한 nextStepId",
+          "sourcePath":     "\"spec_overlay.json > slotLifecycle.reusePolicy\" 또는 \"spec_overlay.json > fallbackRules.productFlowReentry\""
+        }
+      },
+      "fallbackEvent": {
+        "eventType": "fallback_triggered",
+        "when": "fallbackRules의 네 가지 케이스 중 하나가 발동될 때",
+        "fields": {
+          "eventType":    "\"fallback_triggered\"",
+          "stepId":       "fallback이 발생한 stepId",
+          "fallbackType": "\"slotAmbiguity\" | \"midFlowInterrupt\" | \"productFlowReentry\" | \"noEligibleProduct\"",
+          "originalInput":"사용자 입력 원문 (slotAmbiguity, midFlowInterrupt에만 기록)",
+          "inferredValue": "inferred 상태로 설정된 후보 값 (slotAmbiguity에만 기록)",
+          "action":       "실제 수행된 fallback 액션 설명",
+          "sourcePath":   "\"spec_overlay.json > fallbackRules.[fallbackType]\""
+        }
+      }
+    }
+  },
+
+  "virtualSteps": [
+    {
+      "stepId": "OV_INT_CONTRACT",
+      "productCode": "INTEGRATED",
+      "section": "CUSTOMER",
+      "type": "question",
+      "source": "fewshot_jeonsae_loan.json FS04",
+      "sourcePath": "fewshot_jeonsae_loan.json > FS04; HUG_combined.json > CUSTOMER01_01; HF_combined.json > CUSTOMER01_01",
+      "fills": ["lease_contract_signed", "deposit_paid_5_percent"],
+      "botMessage": "조건에 맞는 전세대출 상품을 추천해드리기 위해 먼저 공통 조건을 확인하겠습니다.\n\n1년 이상 임대차계약을 체결하고, 임차보증금의 5% 이상을 지급하셨나요? 계약 체결 및 보증금 지급을 하지 않으셔도 상담은 가능합니다.",
+      "userAction": {
+        "type": "select",
+        "options": [
+          {
+            "label": "네",
+            "nextStepId": "OV_INT_INCOME",
+            "sourcePath": "HUG_combined.json > CUSTOMER01_01 > option[0]; HF_combined.json > CUSTOMER01_01 > option[0]",
+            "semanticValue": {
+              "lease_contract_signed": true,
+              "deposit_paid_5_percent": true
+            }
+          },
+          {
+            "label": "아니지만 상담을 계속 할게요",
+            "nextStepId": "OV_INT_INCOME",
+            "sourcePath": "HUG_combined.json > CUSTOMER01_01 > option[1]; HF_combined.json > CUSTOMER01_01 > option[1]",
+            "semanticValue": {
+              "lease_contract_signed": false,
+              "deposit_paid_5_percent": false,
+              "consultation_continue_without_contract": true
+            }
+          },
+          {
+            "label": "아니요. 계약 체결 및 보증금을 지급한 후 상담하겠습니다.",
+            "nextStepId": "OV_INT_SOFT_EXIT",
+            "sourcePath": "HUG_combined.json > CUSTOMER02_02; HF_combined.json > CUSTOMER02_02",
+            "semanticValue": {
+              "consultation_stop_until_contract": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepId": "OV_INT_INCOME",
+      "productCode": "INTEGRATED",
+      "section": "CUSTOMER",
+      "type": "question",
+      "source": "HF CUSTOMER02_01 + SGI CUSTOMER02 재직/소득 조건",
+      "sourcePath": "HF_combined.json > CUSTOMER02_01; SGI_combined.json > CUSTOMER02",
+      "fills": ["employment_income_type", "income_certificate_scraping_available"],
+      "botMessage": "상품별 재직·소득 조건 확인을 위해 현재 재직 또는 소득 증빙 유형을 선택해주세요.",
+      "strictMatchNotes": [
+        "개인사업자 option은 소득금액증명원 스크래핑 가능이 명시되어야 선택한다.",
+        "단순히 소득증빙 가능하다는 표현만 있으면 이 option을 확정하지 않는다."
+      ],
+      "userAction": {
+        "type": "select",
+        "options": [
+          {
+            "label": "1년 이상 재직중인 직장인이에요.",
+            "nextStepId": "OV_INT_CO_TENANT",
+            "sourcePath": "HF_combined.json > CUSTOMER02_01 > option[0]; routingRules — HF·SGI·HUG 모두 직장인 1년 이상 허용",
+            "semanticValue": {
+              "employment_income_type": "employee_1y"
+            }
+          },
+          {
+            "label": "개인사업자로 소득금액증명원 스크래핑이 가능해요.",
+            "nextStepId": "OV_INT_CO_TENANT",
+            "requiresAllTerms": ["소득금액증명원", "스크래핑"],
+            "sourcePath": "HF_combined.json > CUSTOMER02_01 > option[1]; slotValidation[income_certificate_scraping_available]",
+            "fallback": "두 단어 중 하나만 있으면 inferred 상태로 처리 후 slotAmbiguity fallback 적용",
+            "semanticValue": {
+              "employment_income_type": "business_owner",
+              "income_certificate_scraping_available": true
+            }
+          },
+          {
+            "label": "둘 다 해당하지 않아요.",
+            "nextStepId": "OV_INT_PRODUCT_SELECT",
+            "sourcePath": "routingRules > RR_01 — HF·SGI 제외, HUG만 가능. 공동임차인·주택보유수 확인 스킵하고 상품 선택으로 직행",
+            "semanticValue": {
+              "employment_income_type": "none"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepId": "OV_INT_CO_TENANT",
+      "productCode": "INTEGRATED",
+      "section": "CUSTOMER",
+      "type": "question",
+      "source": "HUG CUSTOMER03_01/03_02, HF CUSTOMER04 공동임차인 선택지",
+      "sourcePath": "HUG_combined.json > CUSTOMER03_01; HUG_combined.json > CUSTOMER03_02; HF_combined.json > CUSTOMER04",
+      "fills": ["co_tenant"],
+      "botMessage": "다음은 공동임차인 여부를 확인하겠습니다.",
+      "userAction": {
+        "type": "select",
+        "options": [
+          {
+            "label": "공동임차인이 아닙니다.",
+            "nextStepId": "OV_INT_HOME_OWNERSHIP",
+            "sourcePath": "HUG_combined.json > CUSTOMER03_01 > option[0]; HF_combined.json > CUSTOMER04 > option[0]",
+            "semanticValue": {
+              "co_tenant": false
+            }
+          },
+          {
+            "label": "공동임차인입니다.",
+            "nextStepId": "OV_INT_HOME_OWNERSHIP",
+            "sourcePath": "routingRules > RR_02 — 슬롯만 수집, 즉시 terminal 없음. HUG·HF ineligible·SGI non_digital은 각 상품 플로우에서 처리",
+            "semanticValue": {
+              "co_tenant": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepId": "OV_INT_HOME_OWNERSHIP",
+      "productCode": "INTEGRATED",
+      "section": "CUSTOMER",
+      "type": "question",
+      "source": "HUG/SGI/HF combined CUSTOMER 주택보유수 공통 문구",
+      "sourcePath": "HUG_combined.json > CUSTOMER06; SGI_combined.json > CUSTOMER05_01; HF_combined.json > CUSTOMER05_01",
+      "fills": ["home_ownership"],
+      "botMessage": "세대주와 세대원을 포함한 부부의 주택 수가 무주택이거나 1주택 이하여야 대출 신청이 가능합니다. 다주택자(2주택 이상)는 대출이 불가능합니다. 부부합산 주택보유수를 선택해주세요!",
+      "userAction": {
+        "type": "select",
+        "options": [
+          {
+            "label": "무주택자",
+            "nextStepId": "OV_INT_HOUSING_TYPE",
+            "sourcePath": "HUG_combined.json > CUSTOMER06 > option[0]; SGI_combined.json > CUSTOMER05_01 > option[0]; HF_combined.json > CUSTOMER05_01 > option[0]",
+            "semanticValue": {
+              "home_ownership": "무주택"
+            }
+          },
+          {
+            "label": "1주택자",
+            "nextStepId": "OV_INT_REGULATED_AREA",
+            "sourcePath": "HUG_combined.json > CUSTOMER06 > option[1] → CUSTOMER07_01; SGI_combined.json > CUSTOMER05_01 > option[1] → CUSTOMER06_01; HF_combined.json > CUSTOMER05_01 > option[1] → CUSTOMER06_01",
+            "semanticValue": {
+              "home_ownership": "1주택"
+            }
+          },
+          {
+            "label": "2주택자",
+            "nextStepId": "OV_INT_INELIGIBLE",
+            "sourcePath": "routingRules > RR_03 — 전 상품 불가",
+            "semanticValue": {
+              "home_ownership": "2주택"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepId": "OV_INT_REGULATED_AREA",
+      "productCode": "INTEGRATED",
+      "section": "CUSTOMER",
+      "type": "question",
+      "source": "HUG/SGI/HF CUSTOMER 규제지역 확인 공통 문구",
+      "sourcePath": "HUG_combined.json > CUSTOMER07_01; SGI_combined.json > CUSTOMER06_01; HF_combined.json > CUSTOMER06_01",
+      "fills": ["regulated_area_current"],
+      "botMessage": "보유한 주택 구입시점에 소재지가 규제 대상 지역이었으나 대출신청일 현재 규제 대상 지역이 아닌가요?",
+      "userAction": {
+        "type": "select",
+        "options": [
+          {
+            "label": "네, 대출신청일 기준 규제지역이 아니에요.",
+            "nextStepId": "OV_INT_HOUSING_TYPE",
+            "sourcePath": "HUG_combined.json > CUSTOMER07_01 > option[0]; SGI_combined.json > CUSTOMER06_01 > option[0]; HF_combined.json > CUSTOMER06_01 > option[0]",
+            "semanticValue": {
+              "regulated_area_current": false
+            }
+          },
+          {
+            "label": "아니요, 현재도 규제지역이에요",
+            "nextStepId": "OV_INT_INELIGIBLE",
+            "sourcePath": "routingRules > RR_04 — 전 상품 불가",
+            "semanticValue": {
+              "regulated_area_current": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepId": "OV_INT_HOUSING_TYPE",
+      "productCode": "INTEGRATED",
+      "section": "HOUSING",
+      "type": "question",
+      "source": "SGI HOUSING01 주택 유형 및 API 분기",
+      "sourcePath": "SGI_combined.json > HOUSING01; INTEGRATED_combined.json > HOUSING01",
+      "fills": ["housing_type", "property_api"],
+      "botMessage": "아파트, 연립, 다세대 주택은 시세 및 등기사항증명서(등기부등본) 조회를 통해 즉시 대출 가능여부 확인이 가능해요! 신청하시려는 전세 물건의 주택 유형을 선택해 주세요. 단, (가)압류, 질권설정 등 권리침해가 있는 경우 신청이 불가합니다.",
+      "userAction": {
+        "type": "select",
+        "options": [
+          {
+            "label": "아파트",
+            "nextStepId": "OV_INT_PRODUCT_SELECT",
+            "sourcePath": "SGI_combined.json > HOUSING01 > option[0]; HUG_combined.json > HOUSING01(KB시세조회); HF_combined.json > HOUSING01(KB시세조회)",
+            "prefillMatch": {
+              "housing_type": "아파트"
+            },
+            "semanticValue": {
+              "housing_type": "아파트",
+              "property_api": "KB시세조회"
+            }
+          },
+          {
+            "label": "연립, 다세대",
+            "nextStepId": "OV_INT_PRODUCT_SELECT",
+            "sourcePath": "SGI_combined.json > HOUSING01 > option[1]; routingRules > RR_05 note — HUG·HF 가능",
+            "prefillMatch": {
+              "housing_type": "연립, 다세대"
+            },
+            "semanticValue": {
+              "housing_type": "연립, 다세대",
+              "property_api": "국토교통부 공시 공동주택가격 조회"
+            }
+          },
+          {
+            "label": "기타 주택",
+            "nextStepId": "OV_INT_PRODUCT_SELECT",
+            "sourcePath": "routingRules > RR_05 — SGI 취급 불가. HUG·HF는 접수 가능하나 현장 조사 필요. PRODUCT_SELECT에서 SGI 제외 권고.",
+            "semanticValue": {
+              "housing_type": "기타 주택"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepId": "OV_INT_PRODUCT_SELECT",
+      "productCode": "INTEGRATED",
+      "section": "PRODUCT",
+      "type": "question",
+      "source": "SystemPrompt.txt section 5 상품 선택 질문",
+      "sourcePath": "INTEGRATED_combined.json > PRODUCT_SELECT; spec_overlay.json > routingRules 전체 적용 후 잔여 상품 기준 선택지 제공",
+      "botMessage": "확인된 조건 기준으로 상품별 가능 여부를 원본 상담 데이터 범위 안에서 점검했습니다.\n\n한도 안내 기준으로는 서울보증보험(SGI)은 최대 5억원, 주택도시보증공사(HUG)는 최대 4.5억원, 주택금융공사(HF)는 최대 2.22억원으로 안내되어 있습니다.\n다만 실제 추천은 재직·소득 조건, 임대차계약 조건, 주택 유형, 보증 심사 가능 여부를 함께 확인해야 하므로 현재 단계에서는 신청 가능성을 확정하지 않습니다.\n\n어떤 상품으로 신청을 진행하시겠어요?",
+      "userAction": {
+        "type": "select",
+        "options": [
+          {
+            "label": "주택도시보증 상품",
+            "routingType": "productFlow",
+            "productCode": "HUG",
+            "targetEntryStepId": "PRODUCT01",
+            "sourcePath": "INTEGRATED_combined.json > PRODUCT_SELECT > option[0]; HUG_combined.json > PRODUCT01"
+          },
+          {
+            "label": "서울보증보험 상품",
+            "routingType": "productFlow",
+            "productCode": "SGI",
+            "targetEntryStepId": "PRODUCT01",
+            "sourcePath": "INTEGRATED_combined.json > PRODUCT_SELECT > option[1]; SGI_combined.json > PRODUCT01"
+          },
+          {
+            "label": "주택금융공사 상품",
+            "routingType": "productFlow",
+            "productCode": "HF",
+            "targetEntryStepId": "PRODUCT01",
+            "sourcePath": "INTEGRATED_combined.json > PRODUCT_SELECT > option[2]; HF_combined.json > PRODUCT01"
+          }
+        ]
+      }
+    },
+    {
+      "stepId": "OV_INT_SOFT_EXIT",
+      "productCode": "INTEGRATED",
+      "section": "CUSTOMER",
+      "type": "terminal",
+      "isTerminal": true,
+      "source": "fewshot FS04 option 3",
+      "sourcePath": "HUG_combined.json > CUSTOMER02_02; HF_combined.json > CUSTOMER02_02",
+      "botMessage": "계약 체결 및 보증금을 지급한 후 상담을 재시작하겠습니다. 다른 도움이 필요하신가요?"
+    },
+    {
+      "stepId": "OV_INT_INELIGIBLE",
+      "productCode": "INTEGRATED",
+      "section": "CUSTOMER",
+      "type": "terminal",
+      "isTerminal": true,
+      "source": "HUG/SGI/HF combined CUSTOMER 공통 부적합 문구",
+      "sourcePath": "routingRules > RR_03(2주택), RR_04(규제지역); fallbackRules.noEligibleProduct",
+      "botMessage": "현재 입력하신 조건으로는 전세대출 상담을 계속하기 어렵습니다. 다른 전세대출 상품 안내가 필요하시면 다시 상담을 시작해 주세요."
+    }
+  ],
+
+  "stepPatches": [
+    {
+      "productCode": "INTEGRATED",
+      "stepId": "PRODUCT02",
+      "sourcePath": "INTEGRATED_combined.json > PRODUCT02 > option[0] — 통합 상담 선택 시 공통 플로우 진입점 연결",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "nextStepId": "OV_INT_CONTRACT",
+          "sourcePath": "spec_overlay.json > virtualSteps[OV_INT_CONTRACT]",
+          "semanticValue": {
+            "consultation_mode": "integrated"
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HF",
+      "stepId": "CUSTOMER01_01",
+      "sourcePath": "HF_combined.json > CUSTOMER01_01 — 임대차계약·보증금 확인. slotLifecycle: lease_contract_signed, deposit_paid_5_percent 확정",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HF_combined.json > CUSTOMER01_01 > option[0]",
+          "semanticValue": {
+            "lease_contract_signed": true,
+            "deposit_paid_5_percent": true
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HF_combined.json > CUSTOMER01_01 > option[1]",
+          "semanticValue": {
+            "consultation_continue_without_contract": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HF",
+      "stepId": "CUSTOMER02_01",
+      "sourcePath": "HF_combined.json > CUSTOMER02_01 — 재직·소득 유형 확인. slotValidation > income_certificate_scraping_available 적용 대상",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HF_combined.json > CUSTOMER02_01 > option[0]",
+          "semanticValue": {
+            "employment_income_type": "employee_1y"
+          }
+        },
+        {
+          "optionIndex": 2,
+          "requiresAllTerms": ["소득금액증명원", "스크래핑"],
+          "sourcePath": "HF_combined.json > CUSTOMER02_01 > option[1]; slotValidation[income_certificate_scraping_available]",
+          "fallback": "requiresAllTerms 미충족 시 slotAmbiguity fallback 적용",
+          "semanticValue": {
+            "employment_income_type": "business_owner",
+            "income_certificate_scraping_available": true
+          }
+        },
+        {
+          "optionIndex": 3,
+          "sourcePath": "HF_combined.json > CUSTOMER02_01 > option[2]; routingRules > RR_01",
+          "semanticValue": {
+            "employment_income_type": "none"
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HF",
+      "stepId": "CUSTOMER04",
+      "sourcePath": "HF_combined.json > CUSTOMER04 — 공동임차인 확인. slotLifecycle: co_tenant 이미 confirmed이면 productFlowReentry skip 적용",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HF_combined.json > CUSTOMER04 > option[0]",
+          "semanticValue": {
+            "co_tenant": false
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HF_combined.json > CUSTOMER04 > option[1]; routingRules > RR_02",
+          "semanticValue": {
+            "co_tenant": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HF",
+      "stepId": "CUSTOMER05_01",
+      "sourcePath": "HF_combined.json > CUSTOMER05_01 — 주택보유수. slotLifecycle: home_ownership 이미 confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HF_combined.json > CUSTOMER05_01 > option[0]; routingRules > RR_03 통과",
+          "semanticValue": {
+            "home_ownership": "무주택"
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HF_combined.json > CUSTOMER05_01 > option[1]",
+          "semanticValue": {
+            "home_ownership": "1주택"
+          }
+        },
+        {
+          "optionIndex": 3,
+          "sourcePath": "HF_combined.json > CUSTOMER05_01 > option[2]; routingRules > RR_03",
+          "semanticValue": {
+            "home_ownership": "2주택"
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HF",
+      "stepId": "CUSTOMER06_01",
+      "sourcePath": "HF_combined.json > CUSTOMER06_01 — 규제지역. slotLifecycle: regulated_area_current 이미 confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HF_combined.json > CUSTOMER06_01 > option[0]; routingRules > RR_04 통과",
+          "semanticValue": {
+            "regulated_area_current": false
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HF_combined.json > CUSTOMER06_01 > option[1]; routingRules > RR_04",
+          "semanticValue": {
+            "regulated_area_current": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HUG",
+      "stepId": "CUSTOMER01_01",
+      "sourcePath": "HUG_combined.json > CUSTOMER01_01 — 임대차계약·보증금. slotLifecycle: 통합 플로우 이후 재진입 시 skip 가능",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HUG_combined.json > CUSTOMER01_01 > option[0]",
+          "semanticValue": {
+            "lease_contract_signed": true,
+            "deposit_paid_5_percent": true
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HUG_combined.json > CUSTOMER01_01 > option[1]",
+          "semanticValue": {
+            "consultation_continue_without_contract": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HUG",
+      "stepId": "CUSTOMER03_01",
+      "sourcePath": "HUG_combined.json > CUSTOMER03_01 — 신규계약 후 공동임차인. slotLifecycle: co_tenant confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HUG_combined.json > CUSTOMER03_01 > option[0]; routingRules > RR_02",
+          "semanticValue": {
+            "co_tenant": false
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HUG_combined.json > CUSTOMER03_01 > option[1]; routingRules > RR_02",
+          "semanticValue": {
+            "co_tenant": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HUG",
+      "stepId": "CUSTOMER03_02",
+      "sourcePath": "HUG_combined.json > CUSTOMER03_02 — 갱신계약 후 공동임차인. slotLifecycle: co_tenant confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HUG_combined.json > CUSTOMER03_02 > option[0]; routingRules > RR_02",
+          "semanticValue": {
+            "co_tenant": false
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HUG_combined.json > CUSTOMER03_02 > option[1]; routingRules > RR_02",
+          "semanticValue": {
+            "co_tenant": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HUG",
+      "stepId": "CUSTOMER04_01",
+      "sourcePath": "HUG_combined.json > CUSTOMER04_01 — HUG 전용 임대인 소유자격. 통합 플로우에 대응 스텝 없음 — HUG 플로우에서만 출력",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HUG_combined.json > CUSTOMER04_01 > option[0]",
+          "semanticValue": {
+            "hug_owner_condition": "owner_3m"
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HUG_combined.json > CUSTOMER04_01 > option[1]",
+          "semanticValue": {
+            "hug_owner_condition": "first_buyer"
+          }
+        },
+        {
+          "optionIndex": 3,
+          "sourcePath": "HUG_combined.json > CUSTOMER04_01 > option[2]",
+          "semanticValue": {
+            "hug_owner_condition": "tenant_employee_exception"
+          }
+        },
+        {
+          "optionIndex": 4,
+          "sourcePath": "HUG_combined.json > CUSTOMER04_01 > option[3]",
+          "semanticValue": {
+            "hug_owner_condition": "none"
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HUG",
+      "stepId": "CUSTOMER06",
+      "sourcePath": "HUG_combined.json > CUSTOMER06 — 주택보유수. slotLifecycle: home_ownership confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HUG_combined.json > CUSTOMER06 > option[0]; routingRules > RR_03 통과",
+          "semanticValue": {
+            "home_ownership": "무주택"
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HUG_combined.json > CUSTOMER06 > option[1]",
+          "semanticValue": {
+            "home_ownership": "1주택"
+          }
+        },
+        {
+          "optionIndex": 3,
+          "sourcePath": "HUG_combined.json > CUSTOMER06 > option[2]; routingRules > RR_03",
+          "semanticValue": {
+            "home_ownership": "2주택"
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "HUG",
+      "stepId": "CUSTOMER07_01",
+      "sourcePath": "HUG_combined.json > CUSTOMER07_01 — 규제지역. slotLifecycle: regulated_area_current confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "HUG_combined.json > CUSTOMER07_01 > option[0]; routingRules > RR_04 통과",
+          "semanticValue": {
+            "regulated_area_current": false
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "HUG_combined.json > CUSTOMER07_01 > option[1]; routingRules > RR_04",
+          "semanticValue": {
+            "regulated_area_current": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "SGI",
+      "stepId": "CUSTOMER03_01",
+      "sourcePath": "SGI_combined.json > CUSTOMER03_01 — 임대차계약·보증금. slotLifecycle: 통합 이후 재진입 시 skip 가능",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "SGI_combined.json > CUSTOMER03_01 > option[0]",
+          "semanticValue": {
+            "lease_contract_signed": true,
+            "deposit_paid_5_percent": true
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "SGI_combined.json > CUSTOMER03_01 > option[1]",
+          "semanticValue": {
+            "consultation_continue_without_contract": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "SGI",
+      "stepId": "CUSTOMER02",
+      "sourcePath": "SGI_combined.json > CUSTOMER02 — 재직·소득 기본 요건. SGI는 직장인 3개월+·개인사업자 소득증빙(스크래핑 불필요) 허용",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "SGI_combined.json > CUSTOMER02 > option[0]",
+          "semanticValue": {
+            "employment_income_type": "employee_or_business_owner"
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "SGI_combined.json > CUSTOMER02 > option[1]; routingRules > RR_01",
+          "semanticValue": {
+            "employment_income_type": "none"
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "SGI",
+      "stepId": "CUSTOMER05_01",
+      "sourcePath": "SGI_combined.json > CUSTOMER05_01 — 주택보유수. slotLifecycle: home_ownership confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "SGI_combined.json > CUSTOMER05_01 > option[0]; routingRules > RR_03 통과",
+          "semanticValue": {
+            "home_ownership": "무주택"
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "SGI_combined.json > CUSTOMER05_01 > option[1]",
+          "semanticValue": {
+            "home_ownership": "1주택"
+          }
+        },
+        {
+          "optionIndex": 3,
+          "sourcePath": "SGI_combined.json > CUSTOMER05_01 > option[2]; routingRules > RR_03",
+          "semanticValue": {
+            "home_ownership": "2주택"
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "SGI",
+      "stepId": "CUSTOMER06_01",
+      "sourcePath": "SGI_combined.json > CUSTOMER06_01 — 규제지역. slotLifecycle: regulated_area_current confirmed이면 skip",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "SGI_combined.json > CUSTOMER06_01 > option[0]; routingRules > RR_04 통과",
+          "semanticValue": {
+            "regulated_area_current": false
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "SGI_combined.json > CUSTOMER06_01 > option[1]; routingRules > RR_04",
+          "semanticValue": {
+            "regulated_area_current": true
+          }
+        }
+      ]
+    },
+    {
+      "productCode": "SGI",
+      "stepId": "HOUSING01",
+      "sourcePath": "SGI_combined.json > HOUSING01 — 주택유형 선택. slotLifecycle: housing_type confirmed이면 skip. routingRules > RR_05 적용",
+      "optionPatches": [
+        {
+          "optionIndex": 1,
+          "sourcePath": "SGI_combined.json > HOUSING01 > option[0]; routingRules > RR_05 통과",
+          "semanticValue": {
+            "housing_type": "아파트",
+            "property_api": "KB시세조회"
+          }
+        },
+        {
+          "optionIndex": 2,
+          "sourcePath": "SGI_combined.json > HOUSING01 > option[1]; routingRules > RR_05 통과",
+          "semanticValue": {
+            "housing_type": "연립, 다세대",
+            "property_api": "국토교통부 공시 공동주택가격 조회"
+          }
+        },
+        {
+          "optionIndex": 3,
+          "sourcePath": "SGI_combined.json > HOUSING02_03; routingRules > RR_05 — SGI 취급 불가 terminal",
+          "semanticValue": {
+            "housing_type": "기타 주택"
+          }
+        }
+      ]
+    }
+  ]
+}
