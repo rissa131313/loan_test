@@ -1,0 +1,623 @@
+{
+  "_meta": {
+    "type": "combined",
+    "description": "쏠편한 전세대출(서울보증보험) 챗봇 상담 통합 파일 — Relation.json + SGI_consultation_flow.json 병합본",
+    "usage": [
+      "1. 사용자 질문이 들어오면 relation.relationFlows에서 entrySection을 찾아 sectionOrder를 먼저 확인한다.",
+      "2. entrySection이 sectionOrder[0]과 다를 경우(즉 PRODUCT·CUSTOMER 이외 섹션에서 진입한 경우), 해당 relationFlow의 redirectMessage를 먼저 출력한 뒤 sectionOrder[0]부터 플로우를 시작한다.",
+      "3. sectionOrder의 순서대로 flow.steps를 진행한다. flow.steps의 배열 순서는 무시한다.",
+      "4. 각 step 출력 시 botMessage 텍스트와 userAction.options 선택지만 노출한다.",
+      "5. [Information], [Question], [Options], [Answer], [Action], [API], [Result] 등 대괄호 레이블과 stepId, nodeId, source 등 내부 필드는 절대 출력하지 않는다.",
+      "6. 한 번에 하나의 step만 출력하고, 반드시 사용자 응답을 기다린 후 다음 step으로 이동한다."
+    ]
+  },
+
+  "relation": {
+    "schema": "consultation-relation-v1",
+    "description": "챗봇 상담 플로우 Relation 정의 — 섹션(RelationGroup) 단위 구조와 섹션 간·스텝 간 연결 흐름 스키마",
+    "version": "1.0.0",
+    "figmaFileKey": "q9N2Ik0X374HJw4OXm6vT3",
+    "figmaRelationSchemaNodeId": null,
+    "figmaProductFlowNodeId": "825:30",
+
+    "relationGroups": [
+      {
+        "groupId": "RG_PRODUCT",
+        "section": "PRODUCT",
+        "sectionNodeId": "825:31",
+        "label": "대출상품 조건 확인",
+        "description": "대출 상품 개요 및 상담 방법 선택. 플로우의 진입 지점.",
+        "entryStepId": "PRODUCT01",
+        "exitStepIds": ["PRODUCT01"],
+        "cardColor": "white",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_CUSTOMER",
+        "section": "CUSTOMER",
+        "sectionNodeId": "825:45",
+        "label": "고객 자격 조건 확인",
+        "description": "비대면 제한 안내, 기본요건, 임대차계약 조건, SGI 적격심사, 금융비용부담율, 주택보유수, 규제지역 등 대출 자격 심사 전체",
+        "entryStepId": "CUSTOMER01_01",
+        "exitStepIds": ["CUSTOMER05_01", "CUSTOMER06_01"],
+        "terminalStepIds": ["CUSTOMER01_02", "CUSTOMER03_02", "CUSTOMER04_02", "CUSTOMER05_02", "CUSTOMER06_02", "CUSTOMER07"],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_HOUSING",
+        "section": "HOUSING",
+        "sectionNodeId": "825:254",
+        "label": "주택/임대차 조건 확인",
+        "description": "주택 유형 선택, KB시세 또는 국토교통부 공시가격 조회(API) 및 결과 확인",
+        "entryStepId": "HOUSING01",
+        "exitStepIds": ["HOUSING02_01", "HOUSING02_02"],
+        "terminalStepIds": ["HOUSING02_03"],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_LIMIT",
+        "section": "LIMIT",
+        "sectionNodeId": "825:298",
+        "label": "한도/가능금액 확인",
+        "description": "대출 한도 및 대출기간 안내",
+        "entryStepId": "LIMIT01",
+        "exitStepIds": ["LIMIT01"],
+        "cardColor": "white",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_RATE",
+        "section": "RATE",
+        "sectionNodeId": "825:312",
+        "label": "금리/우대금리 확인",
+        "description": "우대금리, 연체금리, 금리테이블(API), 만기일시상환 방식 안내",
+        "entryStepId": "RATE01",
+        "exitStepIds": ["RATE02"],
+        "cardColor": "white",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_APPLY",
+        "section": "APPLY",
+        "sectionNodeId": "825:343",
+        "label": "신청 가능 여부 및 신청 진행 안내",
+        "description": "대출신청 안내 및 신청 방식(즉시/나중에) 선택. 플로우의 최종 종착점.",
+        "entryStepId": "APPLY01",
+        "exitStepIds": ["APPLY01"],
+        "cardColor": "white",
+        "source": "figma"
+      }
+    ],
+
+    "relationFlows": [
+      {
+        "entrySection": "PRODUCT",
+        "sectionOrder": ["PRODUCT", "CUSTOMER", "HOUSING", "LIMIT", "RATE", "APPLY"],
+        "source": "figma",
+        "figmaNodeId": null
+      },
+      {
+        "entrySection": "CUSTOMER",
+        "sectionOrder": ["CUSTOMER", "PRODUCT", "HOUSING", "LIMIT", "RATE", "APPLY"],
+        "source": "figma",
+        "figmaNodeId": null
+      },
+      {
+        "entrySection": "HOUSING",
+        "sectionOrder": ["PRODUCT", "CUSTOMER", "HOUSING", "LIMIT", "RATE", "APPLY"],
+        "redirectMessage": "주택 정보 확인을 도와드리겠습니다! 정확한 안내를 위해 먼저 상품 정보와 고객 자격 조건을 간단히 확인한 후 주택 정보로 넘어가겠습니다.",
+        "source": "figma",
+        "figmaNodeId": null
+      },
+      {
+        "entrySection": "LIMIT",
+        "sectionOrder": ["CUSTOMER", "PRODUCT", "HOUSING", "LIMIT", "RATE", "APPLY"],
+        "redirectMessage": "대출 한도를 안내해 드리겠습니다! 한도 산정을 위해 먼저 고객 자격 조건을 확인해야 합니다. 몇 가지 여쭤봐도 될까요?",
+        "source": "figma",
+        "figmaNodeId": null
+      },
+      {
+        "entrySection": "RATE",
+        "sectionOrder": ["PRODUCT", "CUSTOMER", "HOUSING", "RATE", "LIMIT", "APPLY"],
+        "redirectMessage": "금리 정보를 안내해 드리겠습니다! 정확한 금리 안내를 위해 먼저 상품 정보와 고객 자격 조건을 확인한 후 금리로 넘어가겠습니다.",
+        "source": "figma",
+        "figmaNodeId": null
+      },
+      {
+        "entrySection": "APPLY",
+        "sectionOrder": ["PRODUCT", "CUSTOMER", "HOUSING", "LIMIT", "RATE", "APPLY"],
+        "redirectMessage": "대출 신청을 도와드리겠습니다! 신청 전에 상품 조건과 고객 자격을 먼저 확인해야 합니다. 순서대로 안내해 드릴게요.",
+        "source": "figma",
+        "figmaNodeId": null
+      }
+    ],
+
+    "sectionRelations": [
+      {
+        "relationId": "REL_01",
+        "type": "SectionRelation",
+        "source": "figma",
+        "figmaVectorId": "825:363",
+        "from": { "groupId": "RG_PRODUCT", "section": "PRODUCT", "exitStepId": "PRODUCT01" },
+        "to":   { "groupId": "RG_CUSTOMER", "section": "CUSTOMER", "entryStepId": "CUSTOMER01_01" },
+        "condition": "PRODUCT01 선택01(서류제출없이 대출상담)",
+        "description": "상품 소개 → 고객 자격 확인 시작"
+      },
+      {
+        "relationId": "REL_02",
+        "type": "SectionRelation",
+        "source": "figma",
+        "figmaVectorId": "835:251",
+        "from": { "groupId": "RG_CUSTOMER", "section": "CUSTOMER", "exitStepId": "CUSTOMER05_01" },
+        "to":   { "groupId": "RG_HOUSING", "section": "HOUSING", "entryStepId": "HOUSING01" },
+        "condition": "CUSTOMER05_01 선택01(무주택자)",
+        "description": "무주택자 — 고객 자격 확인 완료 → 주택 정보 확인 시작"
+      },
+      {
+        "relationId": "REL_03",
+        "type": "SectionRelation",
+        "source": "figma",
+        "figmaVectorId": "825:361",
+        "from": { "groupId": "RG_CUSTOMER", "section": "CUSTOMER", "exitStepId": "CUSTOMER06_01" },
+        "to":   { "groupId": "RG_HOUSING", "section": "HOUSING", "entryStepId": "HOUSING01" },
+        "condition": "CUSTOMER06_01 선택01(대출신청일 기준 규제지역 아님)",
+        "description": "1주택자·규제지역 아님 — 고객 자격 확인 완료 → 주택 정보 확인 시작"
+      },
+      {
+        "relationId": "REL_04",
+        "type": "SectionRelation",
+        "source": "figma",
+        "figmaVectorId": "852:94",
+        "from": { "groupId": "RG_HOUSING", "section": "HOUSING", "exitStepId": "HOUSING02_01" },
+        "to":   { "groupId": "RG_LIMIT", "section": "LIMIT", "entryStepId": "LIMIT01" },
+        "condition": "HOUSING02_01 또는 HOUSING02_02 대출 한도 확인 클릭",
+        "description": "주택 정보 확인 완료 → 대출 한도 안내"
+      },
+      {
+        "relationId": "REL_05",
+        "type": "SectionRelation",
+        "source": "figma",
+        "figmaVectorId": "825:359",
+        "from": { "groupId": "RG_LIMIT", "section": "LIMIT", "exitStepId": "LIMIT01" },
+        "to":   { "groupId": "RG_RATE", "section": "RATE", "entryStepId": "RATE01" },
+        "condition": "LIMIT01 금리확인 클릭",
+        "description": "대출 한도 안내 완료 → 금리 및 상환방법 안내"
+      },
+      {
+        "relationId": "REL_06",
+        "type": "SectionRelation",
+        "source": "figma",
+        "figmaVectorId": "825:357",
+        "from": { "groupId": "RG_RATE", "section": "RATE", "exitStepId": "RATE02" },
+        "to":   { "groupId": "RG_APPLY", "section": "APPLY", "entryStepId": "APPLY01" },
+        "condition": "RATE02 다음 클릭",
+        "description": "금리/상환방법 안내 완료 → 대출 신청"
+      }
+    ],
+
+    "stepRelationFlows": [
+      {
+        "flowId": "FLOW_P01",
+        "type": "StepRelationFlow",
+        "withinGroup": "PRODUCT→CUSTOMER",
+        "from": "PRODUCT01",
+        "branches": [
+          { "option": "서류제출 없이 대출상담", "to": "CUSTOMER01_01" },
+          { "option": "서류제출 후 대출상담",   "to": "CUSTOMER01_02", "isTerminal": true }
+        ]
+      },
+      {
+        "flowId": "FLOW_C01",
+        "type": "StepRelationFlow",
+        "withinGroup": "CUSTOMER",
+        "from": "CUSTOMER01_01",
+        "branches": [
+          { "option": "네", "to": "CUSTOMER02" },
+          { "option": "아니요. 상담 종료할게요", "isTerminal": true }
+        ]
+      },
+      {
+        "flowId": "FLOW_C02",
+        "type": "StepRelationFlow",
+        "withinGroup": "CUSTOMER",
+        "from": "CUSTOMER02",
+        "branches": [
+          { "option": "네", "to": "CUSTOMER03_01" },
+          { "option": "아니지만 상담을 계속 할게요", "to": "CUSTOMER03_01" },
+          { "option": "아니요", "to": "CUSTOMER03_02", "isTerminal": true }
+        ]
+      },
+      {
+        "flowId": "FLOW_C03",
+        "type": "StepRelationFlow",
+        "withinGroup": "CUSTOMER",
+        "from": "CUSTOMER03_01",
+        "branches": [
+          { "option": "네", "to": "CUSTOMER04_01" },
+          { "option": "아니지만 상담을 계속 할게요", "to": "CUSTOMER04_01" },
+          { "option": "아니요. 계약 체결 및 보증금을 지급한 후 상담하겠습니다.", "to": "CUSTOMER04_02", "isTerminal": true }
+        ]
+      },
+      {
+        "flowId": "FLOW_C04",
+        "type": "StepRelationFlow",
+        "withinGroup": "CUSTOMER",
+        "from": "CUSTOMER04_01",
+        "branches": [
+          { "option": "네. 40% 이내입니다.", "to": "CUSTOMER05_01" },
+          { "option": "아니요. 40%를 초과합니다.", "to": "CUSTOMER05_02", "isTerminal": true },
+          { "option": "계산이 필요합니다.", "to": "CUSTOMER05_01", "apiCall": { "name": "신한은행 간편 계산기" } }
+        ]
+      },
+      {
+        "flowId": "FLOW_C05",
+        "type": "StepRelationFlow",
+        "withinGroup": "CUSTOMER→HOUSING",
+        "from": "CUSTOMER05_01",
+        "branches": [
+          { "option": "무주택자", "to": "HOUSING01" },
+          { "option": "1주택자",  "to": "CUSTOMER06_01" },
+          { "option": "2주택자",  "to": "CUSTOMER06_02", "isTerminal": true }
+        ]
+      },
+      {
+        "flowId": "FLOW_C06",
+        "type": "StepRelationFlow",
+        "withinGroup": "CUSTOMER→HOUSING",
+        "from": "CUSTOMER06_01",
+        "branches": [
+          { "option": "네, 대출신청일 기준 규제지역이 아니에요.", "to": "HOUSING01" },
+          { "option": "아니요, 현재도 규제지역이에요",            "to": "CUSTOMER07", "isTerminal": true }
+        ]
+      },
+      {
+        "flowId": "FLOW_H01",
+        "type": "StepRelationFlow",
+        "withinGroup": "HOUSING",
+        "from": "HOUSING01",
+        "branches": [
+          { "option": "아파트",      "to": "HOUSING02_01", "apiCall": { "name": "KB시세조회" } },
+          { "option": "연립, 다세대", "to": "HOUSING02_02", "apiCall": { "name": "국토교통부 공시 공동주택가격 조회" } },
+          { "option": "기타 주택",   "to": "HOUSING02_03", "isTerminal": true }
+        ]
+      },
+      {
+        "flowId": "FLOW_H02a",
+        "type": "StepRelationFlow",
+        "withinGroup": "HOUSING→LIMIT",
+        "from": "HOUSING02_01",
+        "to": "LIMIT01"
+      },
+      {
+        "flowId": "FLOW_H02b",
+        "type": "StepRelationFlow",
+        "withinGroup": "HOUSING→LIMIT",
+        "from": "HOUSING02_02",
+        "to": "LIMIT01"
+      },
+      {
+        "flowId": "FLOW_L01",
+        "type": "StepRelationFlow",
+        "withinGroup": "LIMIT→RATE",
+        "from": "LIMIT01",
+        "to": "RATE01"
+      },
+      {
+        "flowId": "FLOW_R01",
+        "type": "StepRelationFlow",
+        "withinGroup": "RATE",
+        "from": "RATE01",
+        "to": "RATE02"
+      }
+    ],
+
+    "terminalMap": {
+      "terminals": [
+        { "stepId": "CUSTOMER01_02", "section": "PRODUCT",  "terminalType": "redirect",   "trigger": "서류제출 후 대출상담 선택" },
+        { "stepId": "CUSTOMER03_02", "section": "CUSTOMER", "terminalType": "ineligible", "trigger": "고객 기본요건 미충족(직장인/사업자 아님)" },
+        { "stepId": "CUSTOMER04_02", "section": "CUSTOMER", "terminalType": "soft_exit",  "trigger": "임대차계약 미체결 또는 계약금 미지급, 나중에 상담" },
+        { "stepId": "CUSTOMER05_02", "section": "CUSTOMER", "terminalType": "ineligible", "trigger": "금융비용부담율 40% 초과" },
+        { "stepId": "CUSTOMER06_02", "section": "CUSTOMER", "terminalType": "ineligible", "trigger": "2주택자 이상" },
+        { "stepId": "CUSTOMER07",    "section": "CUSTOMER", "terminalType": "ineligible", "trigger": "현재도 규제지역" },
+        { "stepId": "HOUSING02_03",  "section": "HOUSING",  "terminalType": "ineligible", "trigger": "기타 주택(SGI 대상 외)" }
+      ]
+    }
+  },
+
+  "flow": {
+    "service": {
+      "serviceName": "쏠편한 전세대출(서울보증보험)",
+      "intent": "lease_loan_consultation",
+      "provider": "서울보증보험(SGI)"
+    },
+
+    "productInfo": {
+      "maxLoanAmount": {
+        "noHouse": "무주택자 최대 5억원",
+        "oneHouse": "1주택자 최대 3억원"
+      },
+      "ltvRatio": {
+        "general": "서울보증보험(SGI) 보증 범위 내"
+      },
+      "maxTerm": "6개월~36개월 (임대차계약 종료일과 일치)",
+      "repaymentMethod": "만기일시상환 (매달 이자만 납부, 마이너스 통장 이용 불가)",
+      "preferentialRate": {
+        "maxDiscount": "최고 1.0%p",
+        "details": [
+          "카드 우대",
+          "적금 우대",
+          "급여이체 우대",
+          "국토부 전자계약 우대"
+        ],
+        "note": "조건 충족 시 매월 재산정"
+      },
+      "penaltyRate": {
+        "addedRate": "3% 가산금리",
+        "maxRate": "최고 연 15% 이내"
+      },
+      "guarantee": "서울보증보험(SGI) 보증서 담보",
+      "applicationTiming": "자금필요일 기준 최소 2주전(10영업일) 이전 신청 필요",
+      "approvalValidity": "대출 승인 후 45일 이내 실행 필요"
+    },
+
+    "sectionStructure": {
+      "sections": [
+        { "sectionName": "PRODUCT",  "entryStepId": "PRODUCT01",      "stepIds": ["PRODUCT01"] },
+        { "sectionName": "CUSTOMER", "entryStepId": "CUSTOMER01_01",  "stepIds": ["CUSTOMER01_01","CUSTOMER01_02","CUSTOMER02","CUSTOMER03_01","CUSTOMER03_02","CUSTOMER04_01","CUSTOMER04_02","CUSTOMER05_01","CUSTOMER05_02","CUSTOMER06_01","CUSTOMER06_02","CUSTOMER07"] },
+        { "sectionName": "HOUSING",  "entryStepId": "HOUSING01",       "stepIds": ["HOUSING01","HOUSING02_01","HOUSING02_02","HOUSING02_03"] },
+        { "sectionName": "LIMIT",    "entryStepId": "LIMIT01",         "stepIds": ["LIMIT01"] },
+        { "sectionName": "RATE",     "entryStepId": "RATE01",          "stepIds": ["RATE01","RATE02"] },
+        { "sectionName": "APPLY",    "entryStepId": "APPLY01",         "stepIds": ["APPLY01"] }
+      ]
+    },
+
+    "steps": [
+      {
+        "stepId": "PRODUCT01",
+        "section": "PRODUCT",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "서울보증보험의 보증서로 전월세자금을 지원하는 모바일 전용 전세대출 상품입니다. 대출한도는 최대 5억원입니다.\n\n대출상담 방법을 선택해주세요!",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "서류제출 없이 대출상담", "nextStepId": "CUSTOMER01_01" },
+            { "label": "서류제출 후 대출상담",   "nextStepId": "CUSTOMER01_02" }
+          ]
+        }
+      },
+      {
+        "stepId": "CUSTOMER01_01",
+        "section": "CUSTOMER",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "아래 상황 중 하나라도 해당하면 비대면으로 신청을 계속 진행하기 어렵습니다.\n- 기존 전세대출을 보유하고 있는 경우\n- 공동임차인이 있는 경우\n- 현재 소유자가 아닌 매수인과 계약한 경우\n- 대출 실행 당일 선순위 권리가 말소 또는 감액되는 조건이 있는 경우\n- 임차목적물이 신탁 등기되어 있거나 신탁 등기 말소 조건인 경우\n- 세대원 중 미성년자가 있어 친권자 동의서 등 대리 작성 서류가 필요한 경우\n\n해당 조건은 추가 확인이 필요할 수 있어 비대면 신청이 제한됩니다. 자세한 신청 가능 여부는 영업점 또는 상담원을 통해 확인해 주세요.\n\n상담을 진행할까요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "네", "nextStepId": "CUSTOMER02" },
+            { "label": "아니요. 상담 종료할게요" }
+          ]
+        }
+      },
+      {
+        "stepId": "CUSTOMER01_02",
+        "section": "CUSTOMER",
+        "type": "terminal",
+        "cardColor": "white",
+        "isTerminal": true,
+        "terminalType": "redirect",
+        "botMessage": "서류제출 후 상담시작을 선택하셨습니다. 안내드리는 아래 서류를 준비해서 은행에 방문해주세요.\n- 확정일자부 임대차 계약서\n- 임차 보증금의 5%이상 납입한 영수증\n- 주민등록등본(최근 5개년 주소변동 이력이 포함된 1개월 이내 발급분)\n- 필요 시 주민등록초본, 가족관계증명서 등(1개월 이내 발급 분)\n- 대상주택 등기사항전부증명서(舊(구) 등기부등본)\n- 소득확인서류 - 원천징수영수증, 소득 금액 증명원, 신고사실없음 '사실증명원'(무소득자) 등(단, 재직기간 1년 미만인 근로 소득자의 경우 급여통장 사본 등 제출)\n- 재직확인서류 - 건강보험자격득실확인서, 사업자 등록 증명원 등\n- 기타 필요 시 요청 서류\n다른 도움이 필요하신가요?"
+      },
+      {
+        "stepId": "CUSTOMER02",
+        "section": "CUSTOMER",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "현 직장 3개월 이상 재직 중인 직장인 또는 소득 증빙이 가능한 개인사업자 신규 전세자금 마련\n\n위 두 가지 요건을 모두 충족하시는지 확인해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "네", "nextStepId": "CUSTOMER03_01" },
+            { "label": "아니지만 상담을 계속 할게요", "nextStepId": "CUSTOMER03_01" },
+            { "label": "아니요", "nextStepId": "CUSTOMER03_02" }
+          ]
+        }
+      },
+      {
+        "stepId": "CUSTOMER03_01",
+        "section": "CUSTOMER",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "부동산을 통해 주택임대차계약을 체결하고, 보증금의 5% 이상을 계약금으로 지급하셨나요? 계약 체결 및 보증금 지급을 하지 않으셔도 상담은 가능합니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "네", "nextStepId": "CUSTOMER04_01" },
+            { "label": "아니지만 상담을 계속 할게요", "nextStepId": "CUSTOMER04_01" },
+            { "label": "아니요. 계약 체결 및 보증금을 지급한 후 상담하겠습니다.", "nextStepId": "CUSTOMER04_02" }
+          ]
+        }
+      },
+      {
+        "stepId": "CUSTOMER03_02",
+        "section": "CUSTOMER",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "ineligible",
+        "botMessage": "해당 상품은 안정적인 소득 증빙이 가능한 직장인 및 개인사업자분들의 신규 전세자금을 지원하기 위해 설계되었습니다. 고객님의 상황에 맞춰 이용하실 수 있는 다른 전세대출 상품들이 있으니 이어서 안내해 드릴까요?"
+      },
+      {
+        "stepId": "CUSTOMER04_01",
+        "section": "CUSTOMER",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "서울보증보험의 적격심사를 통과한 고객만 신청이 가능합니다. 대출 신청 전 아래의 필수 심사 요건을 확인해 주세요.\n\n적격심사란? 대출 또는 보증 진행 전, 임대차계약과 신청 주택의 권리관계, 제출서류 등을 바탕으로 보증 가능 여부를 사전에 확인하는 절차입니다. [출처 : SGI서울보증]\n\n다음은 금융비용부담율을 확인하겠습니다. 금융비용부담률 40% 이내인가요?\n금융비용부담율이란? 연 소득 대비 대출이자 비중을 의미합니다. 계산 방법: (연간 총 대출이자 ÷ 연간 총 소득) × 100",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "네. 40% 이내입니다.", "nextStepId": "CUSTOMER05_01" },
+            { "label": "아니요. 40%를 초과합니다.", "nextStepId": "CUSTOMER05_02" },
+            { "label": "계산이 필요합니다.", "nextStepId": "CUSTOMER05_01", "apiCall": { "name": "신한은행 간편 계산기" } }
+          ]
+        }
+      },
+      {
+        "stepId": "CUSTOMER04_02",
+        "section": "CUSTOMER",
+        "type": "terminal",
+        "cardColor": "white",
+        "isTerminal": true,
+        "terminalType": "soft_exit",
+        "botMessage": "부동산을 통해 주택임대차계약을 체결하고, 보증금의 5% 이상을 계약금으로 지급한 후에 상담을 재시작 하겠습니다. 다른 도움이 필요하신가요?"
+      },
+      {
+        "stepId": "CUSTOMER05_01",
+        "section": "CUSTOMER",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "세대주와 세대원을 포함한 부부의 주택 수가 무주택이거나 1주택 이하여야 대출 신청이 가능합니다. 다주택자(2주택 이상)는 대출이 불가능합니다. 부부합산 주택보유수를 선택해주세요!",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "무주택자", "nextStepId": "HOUSING01" },
+            { "label": "1주택자",  "nextStepId": "CUSTOMER06_01" },
+            { "label": "2주택자",  "nextStepId": "CUSTOMER06_02" }
+          ]
+        }
+      },
+      {
+        "stepId": "CUSTOMER05_02",
+        "section": "CUSTOMER",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "ineligible",
+        "botMessage": "금융비용부담률이 40%를 초과할 경우 본 상품 이용이 어렵습니다. 고객님의 조건에 맞는 다른 맞춤형 전세대출 상품을 안내해 드릴까요?"
+      },
+      {
+        "stepId": "CUSTOMER06_01",
+        "section": "CUSTOMER",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "보유한 주택 구입시점에 소재지가 규제 대상 지역이었으나 대출신청일 현재 규제 대상 지역이 아닌가요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "네, 대출신청일 기준 규제지역이 아니에요.", "nextStepId": "HOUSING01" },
+            { "label": "아니요, 현재도 규제지역이에요",            "nextStepId": "CUSTOMER07" }
+          ]
+        }
+      },
+      {
+        "stepId": "CUSTOMER06_02",
+        "section": "CUSTOMER",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "ineligible",
+        "botMessage": "세대주와 세대원을 포함한 부부의 주택 수가 무주택이거나 1주택 이하여야 대출 신청이 가능합니다. 다주택자(2주택 이상)는 대출이 불가능합니다. 다른 전세대출로 안내해드릴까요?"
+      },
+      {
+        "stepId": "CUSTOMER07",
+        "section": "CUSTOMER",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "ineligible",
+        "botMessage": "대출신청일 현재도 투기/투기과열지구 소재 3억원 초과인 경우 신청이 불가능합니다. 다른 전세대출로 안내해드릴까요?"
+      },
+      {
+        "stepId": "HOUSING01",
+        "section": "HOUSING",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "아파트, 연립, 다세대 주택은 시세 및 등기사항증명서(등기부등본) 조회를 통해 즉시 대출 가능여부 확인이 가능해요! 신청하시려는 전세 물건의 주택 유형을 선택해 주세요. 단, (가)압류, 질권설정 등 권리침해가 있는 경우 신청이 불가합니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "아파트",      "nextStepId": "HOUSING02_01", "apiCall": { "name": "KB시세조회" } },
+            { "label": "연립, 다세대", "nextStepId": "HOUSING02_02", "apiCall": { "name": "국토교통부 공시 공동주택가격 조회" } },
+            { "label": "기타 주택",   "nextStepId": "HOUSING02_03" }
+          ]
+        }
+      },
+      {
+        "stepId": "HOUSING02_01",
+        "section": "HOUSING",
+        "type": "api_result",
+        "cardColor": "white",
+        "botMessage": "시세조회 결과를 확인했어요!\n\n다음은 대출한도를 확인 할 수 있습니다. 대화창에 '대출한도'를 입력해주시거나, 다른 도움이 필요하시다면 말씀해주세요.",
+        "userAction": { "type": "confirm", "label": "대출 한도 확인" },
+        "nextStepId": "LIMIT01"
+      },
+      {
+        "stepId": "HOUSING02_02",
+        "section": "HOUSING",
+        "type": "api_result",
+        "cardColor": "white",
+        "botMessage": "시세조회 결과를 확인했어요!\n\n다음은 대출한도를 확인 할 수 있습니다. 대화창에 '대출한도'를 입력해주시거나, 다른 도움이 필요하시다면 말씀해주세요.",
+        "userAction": { "type": "confirm", "label": "대출 한도 확인" },
+        "nextStepId": "LIMIT01"
+      },
+      {
+        "stepId": "HOUSING02_03",
+        "section": "HOUSING",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "ineligible",
+        "botMessage": "신청하시려는 물건은 '쏠편한 전세대출 서울보증보험' 대상 주택이 아닙니다. 고객님께 맞는 다른 전세대출 상품을 추천해 드릴까요?"
+      },
+      {
+        "stepId": "LIMIT01",
+        "section": "LIMIT",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "[대출한도] 무주택자는 최대 5억 원, 1주택자는 최대 3억 원까지 신청 가능합니다. 실제 한도는 서울보증보험의 보증 범위 내에서 결정됩니다.\n[대출기간 및 기한연기] 6개월에서 36개월 사이로, 임대차계약 종료일과 일치해야 합니다. 대출만기 도래시 은행의 심사를 통해 대출기간 연장 또는 대출금 상환이 필요합니다.",
+        "userAction": { "type": "confirm", "label": "금리확인" },
+        "nextStepId": "RATE01"
+      },
+      {
+        "stepId": "RATE01",
+        "section": "RATE",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "[우대금리] 카드, 적금, 급여이체, 국토부 전자계약 등 조건 충족 시 최고 1.0%p 이내 적용되며 매월 재산정됩니다.\n[연체금리] 대출 이자나 원금을 제때 납부하지 않으면 원래 약정한 이자에 가산금리가 붙습니다. 연체 시에는 3%의 가산금리가 추가되어 최고 연 15% 이내의 이율이 적용되니 유의해 주세요.\n[금리테이블 조회 결과]",
+        "apiCall": { "name": "금리테이블" },
+        "userAction": { "type": "confirm", "label": "상환방법" },
+        "nextStepId": "RATE02"
+      },
+      {
+        "stepId": "RATE02",
+        "section": "RATE",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "만기일시 상환 상품입니다. 매달 대출이자만 납부하는 방식으로 대출기간 종료되는 날까지 대출상환 필요합니다. 마이너스 통장으로는 이용이 불가능합니다.",
+        "userAction": { "type": "confirm", "label": "다음" },
+        "nextStepId": "APPLY01"
+      },
+      {
+        "stepId": "APPLY01",
+        "section": "APPLY",
+        "type": "question",
+        "cardColor": "white",
+        "isTerminal": true,
+        "terminalType": "application",
+        "botMessage": "심사 기간을 고려하여 자금이 필요한 날로부터 최소 2주(10영업일) 전에 신청해 주세요. 대출금은 임대인의 계좌로 직접 입금되므로 사전에 임대인과 원활하게 협의해 주시길 부탁드립니다. 대출 승인 후 45일이 지나면 신용 상황에 따라 실행이 제한될 수 있습니다. 입주 후 실거주하지 않거나 미전입 상태가 확인되면 대출금을 즉시 상환해야 합니다. 대출 기간 중 2주택 이상을 보유하게 되거나, 투기 지역 내 3억 초과 아파트를 취득할 경우 대출 상환 의무가 발생하며 향후 3년간 주택 관련 대출이 제한될 수 있습니다. 일정 기간 이상 연체가 지속되면 만기 전이라도 원리금을 모두 상환해야 할 수 있습니다.\n\n대출 신청 상담을 진행할까요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            { "label": "바로 상담 신청하기" },
+            { "label": "상담정보 저장하고, 나중에 신청하기" }
+          ]
+        }
+      }
+    ]
+  }
+}

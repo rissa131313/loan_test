@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>쏠편한 전세대출 상담</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="workspace-shell">
+      <header class="workspace-header">
+        <div>
+          <p class="eyebrow">신한은행</p>
+          <h1>쏠편한 전세대출 · GPT-4o-mini</h1>
+        </div>
+        <button class="reset-button" id="resetButton" type="button">새 상담</button>
+      </header>
+
+      <div class="panels-grid">
+
+        <!-- 대화창 -->
+        <article class="chat-panel" data-provider="openai">
+          <header class="app-header">
+            <div>
+              <p class="model-kind">GPT</p>
+              <h2>gpt-4o-mini</h2>
+            </div>
+            <span class="status-dot" data-status-dot></span>
+          </header>
+          <div class="status-strip">
+            <span data-connection-state>대기</span>
+            <span data-flow-state>상담 시작 전</span>
+          </div>
+          <div class="session-strip">
+            <select data-session-select aria-label="저장 세션 선택">
+              <option value="">저장 세션 선택</option>
+            </select>
+          </div>
+          <section class="chat-log" data-chat-log aria-live="polite"></section>
+          <section class="quick-actions" data-quick-actions aria-label="선택지"></section>
+          <form class="model-composer" data-chat-form>
+            <input
+              data-message-input
+              type="text"
+              autocomplete="off"
+              placeholder="메시지를 입력하세요"
+              aria-label="메시지 입력"
+            />
+            <button type="submit">전송</button>
+          </form>
+        </article>
+
+        <!-- 실행 단계 패널 -->
+        <article class="steps-panel">
+          <header class="steps-header">
+            <div>
+              <p class="steps-eyebrow">EXECUTION TRACE</p>
+              <h2 id="stepsTitle">실행 단계</h2>
+            </div>
+            <span class="steps-counter" id="stepsCounter"></span>
+          </header>
+          <div class="steps-body" id="stepsBody">
+            <p class="steps-placeholder">대화 메시지를 클릭하면<br>실행 단계가 표시됩니다.</p>
+          </div>
+        </article>
+
+        <!-- Raw Trace 패널 -->
+        <aside class="debug-panel">
+          <header class="debug-header">
+            <div>
+              <p class="debug-eyebrow">RAW TRACE</p>
+              <h2>Request / Reasoning Trace / Answer</h2>
+            </div>
+            <button class="debug-clear" id="clearLogButton" type="button">clear</button>
+          </header>
+          <pre class="debug-log" id="rawLog" aria-live="polite"></pre>
+        </aside>
+
+      </div>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

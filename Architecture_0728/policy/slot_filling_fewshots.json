@@ -1,0 +1,63 @@
+{
+  "name": "slot_filling_policy",
+  "version": "2026-07-07",
+  "instruction": "사용자 발화에 명시된 정보만 슬롯으로 추출한다. 현재 step 선택지 의미가 분명하면 option_index를 우선 채운다. 이미 말한 내용을 다시 언급하는 경우에는 현재 step의 답변으로 해석할 수 있는지 먼저 본다.",
+  "slots": {
+    "region": "전세 물건 소재 지역",
+    "lease_deposit": "전세보증금 원 단위 숫자",
+    "housing_type": "아파트 | 연립, 다세대 | 기타 주택",
+    "home_ownership": "무주택 | 1주택 | 2주택",
+    "contract_status": "contracted | not_confirmed_continue | will_restart_after_contract",
+    "paid_deposit_5_percent": "boolean",
+    "employment_type": "employee | business_owner | none",
+    "income_certificate_scraping_available": "boolean | HF 개인사업자 소득금액증명원 스크래핑 가능 여부. 단순 소득증빙 가능과 구분",
+    "co_tenant": "boolean"
+  },
+  "fewshots": [
+    {
+      "user": "서울에서 전세 5억짜리 아파트를 알아보고 있고, 무주택자입니다. 임대차계약은 했고 보증금 5%도 지급했어요. 직장인은 아니고 개인사업자로 소득증빙 가능합니다.",
+      "output": {
+        "slots": {
+          "region": "서울",
+          "lease_deposit": 500000000,
+          "housing_type": "아파트",
+          "home_ownership": "무주택",
+          "contract_status": "contracted",
+          "paid_deposit_5_percent": true,
+          "employment_type": "business_owner"
+        }
+      }
+    },
+    {
+      "current_step": "FS04_INTEGRATED_COMMON_CONDITION",
+      "user": "임대차계약은 했고 보증금 5%도 지급했다고 했는데",
+      "output": {
+        "option_index": 1,
+        "slots": {
+          "contract_status": "contracted",
+          "paid_deposit_5_percent": true
+        }
+      }
+    },
+    {
+      "current_step": "INTEGRATED_EMPLOYMENT_INCOME",
+      "user": "직장인은 아니고 개인사업자로 소득증빙 가능하다고 했는데",
+      "output": {
+        "option_index": 2,
+        "slots": {
+          "employment_type": "business_owner"
+        }
+      }
+    },
+    {
+      "current_step": "INTEGRATED_CO_TENANT",
+      "user": "공동임차인이 아닙니다.",
+      "output": {
+        "option_index": 1,
+        "slots": {
+          "co_tenant": false
+        }
+      }
+    }
+  ]
+}

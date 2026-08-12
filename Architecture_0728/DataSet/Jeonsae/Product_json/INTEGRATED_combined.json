@@ -1,0 +1,239 @@
+{
+  "_meta": {
+    "type": "router",
+    "description": "쏠편한 전세대출 통합 진입 라우터 — 상품 비교 안내 후 고객이 선택한 상품 플로우(HUG/SGI/HF)로 연계하는 게이트웨이 플로우",
+    "linkedFlows": {
+      "HUG": {
+        "label": "쏠편한 전세대출(주택도시보증공사)",
+        "file": "HUG_combined.json",
+        "figmaProductFlowNodeId": "728:38",
+        "entryStepId": "PRODUCT01"
+      },
+      "SGI": {
+        "label": "쏠편한 전세대출(서울보증보험)",
+        "file": "SGI_combined.json",
+        "figmaProductFlowNodeId": "825:30",
+        "entryStepId": "PRODUCT01"
+      },
+      "HF": {
+        "label": "쏠편한 전세대출(주택금융공사)",
+        "file": "HF_combined.json",
+        "figmaProductFlowNodeId": "743:2916",
+        "entryStepId": "PRODUCT01"
+      }
+    },
+    "usage": [
+      "1. 이 파일은 쏠편한 전세대출 상담의 공통 진입점이다. 모든 전세대출 상담은 이 플로우에서 시작한다.",
+      "2. PRODUCT01에서 세 상품(HUG/SGI/HF)의 차이를 안내하고, 동일 단계에서 즉시 상담 유형 선택지를 제공한다.",
+      "3. 고객이 특정 상품을 선택하면 _meta.linkedFlows의 file 값을 참조하여 해당 상품의 combined JSON 플로우로 전환한다.",
+      "4. 통합 상담을 선택한 경우에는 추후 적합 상품을 추천하는 방향으로 진행한다.",
+      "5. 플로우 전환 후에는 대상 파일의 PRODUCT01부터 순서대로 진행하며, 해당 파일의 usage 지침을 따른다.",
+      "6. [Information], [Question], [Options], [Answer] 등 대괄호 레이블과 내부 필드는 절대 출력하지 않는다."
+    ]
+  },
+
+  "relation": {
+    "schema": "consultation-relation-v1",
+    "description": "쏠편한 전세대출 통합 라우터 Relation 정의 — PRODUCT 진입 후 상품별 플로우로 분기",
+    "version": "1.0.0",
+    "figmaFileKey": "q9N2Ik0X374HJw4OXm6vT3",
+    "figmaRelationSchemaNodeId": null,
+    "figmaProductFlowNodeId": "836:76",
+
+    "linkedProductFlows": [
+      {
+        "productCode": "HUG",
+        "label": "쏠편한 전세대출(주택도시보증공사)",
+        "provider": "주택도시보증공사(HUG)",
+        "figmaProductFlowNodeId": "728:38",
+        "combinedJsonFile": "HUG_combined.json",
+        "maxLoanAmount": "4.5억원",
+        "ltvRatio": "80% (신혼·청년 90%)",
+        "maxTerm": "25개월"
+      },
+      {
+        "productCode": "SGI",
+        "label": "쏠편한 전세대출(서울보증보험)",
+        "provider": "서울보증보험(SGI)",
+        "figmaProductFlowNodeId": "825:30",
+        "combinedJsonFile": "SGI_combined.json",
+        "maxLoanAmount": "무주택자 5억원 / 1주택자 3억원",
+        "ltvRatio": "SGI 보증 범위 내",
+        "maxTerm": "36개월"
+      },
+      {
+        "productCode": "HF",
+        "label": "쏠편한 전세대출(주택금융공사)",
+        "provider": "한국주택금융공사(HF)",
+        "figmaProductFlowNodeId": "743:2916",
+        "combinedJsonFile": "HF_combined.json",
+        "maxLoanAmount": "2.22억원",
+        "ltvRatio": "80%",
+        "maxTerm": "36개월"
+      }
+    ],
+
+    "relationGroups": [
+      {
+        "groupId": "RG_PRODUCT",
+        "section": "PRODUCT",
+        "sectionNodeId": "836:616",
+        "label": "전세대출 상품 안내 및 선택",
+        "description": "세 가지 전세대출 상품(HUG/SGI/HF)을 비교 안내하고 고객이 상담 유형을 선택하는 진입 섹션. 이후 선택된 상품의 플로우 파일로 분기.",
+        "entryStepId": "PRODUCT01",
+        "exitStepIds": ["PRODUCT01"],
+        "cardColor": "white",
+        "source": "figma"
+      }
+    ],
+
+    "relationFlows": [
+      {
+        "entrySection": "PRODUCT",
+        "sectionOrder": ["PRODUCT"],
+        "note": "PRODUCT02 선택 후 linkedProductFlows 참조하여 해당 상품 플로우로 전환",
+        "source": "figma",
+        "figmaNodeId": null
+      }
+    ],
+
+    "sectionRelations": [],
+
+    "stepRelationFlows": [
+      {
+        "flowId": "FLOW_P01",
+        "type": "ProductRoutingFlow",
+        "withinGroup": "PRODUCT→ExternalFlow",
+        "from": "PRODUCT01",
+        "branches": [
+          {
+            "option": "쏠편한 전세대출 통합 상담",
+            "routingType": "integrated",
+            "note": "통합 상담: 적합 상품 추천 플로우(775:20) 또는 순차 자격 확인 후 상품 안내"
+          },
+          {
+            "option": "쏠편한 전세대출(주택도시보증) 상담",
+            "routingType": "productFlow",
+            "productCode": "HUG",
+            "targetFile": "HUG_combined.json",
+            "targetEntryStepId": "PRODUCT01",
+            "figmaProductFlowNodeId": "728:38"
+          },
+          {
+            "option": "쏠편한 전세대출(서울보증보험) 상담",
+            "routingType": "productFlow",
+            "productCode": "SGI",
+            "targetFile": "SGI_combined.json",
+            "targetEntryStepId": "PRODUCT01",
+            "figmaProductFlowNodeId": "825:30"
+          },
+          {
+            "option": "쏠편한 전세대출(주택금융공사) 상담",
+            "routingType": "productFlow",
+            "productCode": "HF",
+            "targetFile": "HF_combined.json",
+            "targetEntryStepId": "PRODUCT01",
+            "figmaProductFlowNodeId": "743:2916"
+          }
+        ]
+      }
+    ],
+
+    "terminalMap": {
+      "terminals": []
+    }
+  },
+
+  "flow": {
+    "service": {
+      "serviceName": "쏠편한 전세대출(통합)",
+      "intent": "lease_loan_product_routing",
+      "provider": "신한은행",
+      "note": "HUG·SGI·HF 세 가지 상품을 안내하고 고객이 선택한 상품의 개별 플로우로 연결하는 게이트웨이"
+    },
+
+    "productInfo": {
+      "products": [
+        {
+          "productCode": "HUG",
+          "name": "쏠편한 전세대출(주택도시보증공사)",
+          "provider": "주택도시보증공사(HUG)",
+          "maxLoanAmount": "최대 4.5억원",
+          "ltvRatio": "80% (신혼·청년 최대 90%)",
+          "maxTerm": "25개월",
+          "highlight": "전세보증금 반환보증 가능, 비대면 모바일 전세대출"
+        },
+        {
+          "productCode": "SGI",
+          "name": "쏠편한 전세대출(서울보증보험)",
+          "provider": "서울보증보험(SGI)",
+          "maxLoanAmount": "무주택자 최대 5억원 / 1주택자 최대 3억원",
+          "ltvRatio": "SGI 보증 범위 내",
+          "maxTerm": "6~36개월",
+          "highlight": "SGI 보증서 담보, 모바일 전용"
+        },
+        {
+          "productCode": "HF",
+          "name": "쏠편한 전세대출(주택금융공사)",
+          "provider": "한국주택금융공사(HF)",
+          "maxLoanAmount": "최대 2.22억원",
+          "ltvRatio": "80%",
+          "maxTerm": "6~36개월",
+          "highlight": "주택금융공사 보증, 비대면 모바일 전세대출"
+        }
+      ]
+    },
+
+    "sectionStructure": {
+      "sections": [
+        {
+          "sectionName": "PRODUCT",
+          "entryStepId": "PRODUCT01",
+          "stepIds": ["PRODUCT01"]
+        }
+      ]
+    },
+
+    "steps": [
+      {
+        "stepId": "PRODUCT01",
+        "section": "PRODUCT",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "836:77",
+        "botMessage": "쏠편한 전세대출은 보증기관에 따라 대출한도, 심사 기준, 보증 가입 조건이 달라질 수 있습니다.\n\n[SGI] 서울보증보험 — 무주택자 최대 5억원 / 1주택자 최대 3억원, 기간 6~36개월\n[HUG] 주택도시보증공사 — 최대 4.5억원 (신혼·청년 90%), 기간 최대 25개월\n[HF]  주택금융공사 — 최대 2.22억원, 기간 6~36개월\n\n상담받으실 상품을 선택해주세요. 상품을 잘 모르셔도 통합 상담을 통해 조건에 맞는 상품을 추천받으실 수 있습니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "쏠편한 전세대출 통합 상담",
+              "routingType": "integrated",
+              "note": "조건에 따라 적합한 상품 자동 추천"
+            },
+            {
+              "label": "쏠편한 전세대출(주택도시보증) 상담",
+              "routingType": "productFlow",
+              "productCode": "HUG",
+              "targetFile": "HUG_combined.json",
+              "targetEntryStepId": "PRODUCT01"
+            },
+            {
+              "label": "쏠편한 전세대출(서울보증보험) 상담",
+              "routingType": "productFlow",
+              "productCode": "SGI",
+              "targetFile": "SGI_combined.json",
+              "targetEntryStepId": "PRODUCT01"
+            },
+            {
+              "label": "쏠편한 전세대출(주택금융공사) 상담",
+              "routingType": "productFlow",
+              "productCode": "HF",
+              "targetFile": "HF_combined.json",
+              "targetEntryStepId": "PRODUCT01"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

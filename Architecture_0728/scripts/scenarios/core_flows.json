@@ -1,0 +1,106 @@
+{
+  "scenarios": [
+    {
+      "name": "integrated_prefilled_slots_skip_income",
+      "presetSlots": {
+        "region": "서울",
+        "lease_deposit": 500000000,
+        "housing_type": "아파트",
+        "home_ownership": "무주택",
+        "contract_status": "contracted",
+        "paid_deposit_5_percent": true,
+        "employment_type": "business_owner"
+      },
+      "steps": [
+        {
+          "type": "start",
+          "message": "전세대출 상담해줘",
+          "expect": {"productCode": "INTEGRATED", "stepId": "PRODUCT01"}
+        },
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_EMPLOYMENT_INCOME"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_CO_TENANT"}}
+      ]
+    },
+    {
+      "name": "integrated_recommendation_apartment",
+      "steps": [
+        {"type": "start", "message": "전세대출 상담해줘", "expect": {"productCode": "INTEGRATED", "stepId": "PRODUCT01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "FS04_INTEGRATED_COMMON_CONDITION"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_EMPLOYMENT_INCOME"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_CO_TENANT"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_HOME_OWNERSHIP"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_HOUSING_TYPE"}},
+        {
+          "type": "reply",
+          "message": "1",
+          "expect": {
+            "stepId": "INTEGRATED_PRODUCT_SELECT",
+            "messageContains": ["상품별 현재 판정", "SGI", "추가확인 필요", "HF", "가능 후보"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "integrated_two_houses_terminal",
+      "steps": [
+        {"type": "start", "message": "전세대출 상담해줘", "expect": {"stepId": "PRODUCT01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "FS04_INTEGRATED_COMMON_CONDITION"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_EMPLOYMENT_INCOME"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_CO_TENANT"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "INTEGRATED_HOME_OWNERSHIP"}},
+        {"type": "reply", "message": "3", "expect": {"stepId": "INTEGRATED_HOME_OWNERSHIP_INELIGIBLE", "isTerminal": true}}
+      ]
+    },
+    {
+      "name": "hug_rate_entry_section_order",
+      "steps": [
+        {"type": "start", "message": "HUG 금리 알려줘", "expect": {"productCode": "HUG", "stepId": "PRODUCT01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "CUSTOMER01_01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "CUSTOMER02_01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "CUSTOMER03_01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "CUSTOMER04_01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "CUSTOMER05_01"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "CUSTOMER06"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "CUSTOMER07_01"}},
+        {"type": "reply", "message": "1", "expect": {"stepId": "HOUSING01"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "HOUSING01_API"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "HOUSING02"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "HOUSING03"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "RATE01"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "RATE02"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "LIMIT01"}},
+        {"type": "reply", "message": "다음", "expect": {"stepId": "APPLY01", "isTerminal": true}}
+      ]
+    },
+    {
+      "name": "qa_returns_to_current_step",
+      "steps": [
+        {"type": "start", "message": "서울보증보험 전세대출 상담해줘", "expect": {"productCode": "SGI", "stepId": "PRODUCT01"}},
+        {
+          "type": "reply",
+          "message": "SGI 전세대출 한도가 얼마예요?",
+          "expect": {
+            "stepId": "PRODUCT01",
+            "messageContains": ["상담은 이어서 현재 단계부터 계속 진행하겠습니다."],
+            "metadata": {"qa.matchedQuestion.product": "SGI"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "apply_terminal_action",
+      "initialSession": {"product_code": "SGI", "current_step_id": "APPLY01", "is_terminal": true},
+      "steps": [
+        {
+          "type": "reply",
+          "message": "1",
+          "expect": {
+            "stepId": "APPLY01",
+            "isTerminal": true,
+            "metadata": {"syntheticPolicy.type": "apply_now"}
+          }
+        }
+      ]
+    }
+  ]
+}

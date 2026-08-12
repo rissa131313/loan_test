@@ -1,0 +1,147 @@
+{
+  "version": "1.1.0",
+  "name": "mortgage-loan-executable-spec-overlay",
+  "modifiedAt": "2026-08-11",
+  "syncedWith": {
+    "file": "mortgage_combined.json",
+    "revision": "1.1.0",
+    "note": "revision 번호만 mortgage_combined.json 1.1.0에 동기화. principles/gatingRules/knownSlots는 combined.json의 exitStepIds 정정(REQUIRED_CHECK/EDD/EASY_AUTH), sectionOrder 정정(JOINT_OWNER↔CASE_INFO), testMode 도입과 대조 검증한 결과 여전히 유효하여 별도 수정 없음."
+  },
+
+  "description": "신한은행 주택담보대출(mortgage_combined.json, Figma node 109:283028, 19개 섹션·122개 step) 상담을 위한 실행 의미 보강 overlay. JEONSE(spec_overlay.json)와는 물리적으로 분리된 MORTGAGE 전용 파일이며, JEONSE 상담에서는 이 파일을 참조하지 않는다.",
+
+  "principles": [
+    "원본 mortgage_combined.json의 botMessage/옵션 문구는 변경하지 않는다. overlay는 실행 의미만 제공한다.",
+    "relation.relationFlows에서 entrySection을 찾아 sectionOrder를 먼저 확인한 뒤, entrySection이 sectionOrder[0]과 다르면 redirectMessage를 먼저 출력하고 sectionOrder[0]부터 시작한다.",
+    "sectionOrder의 순서대로 flow.steps를 진행하되, flow.steps 배열의 나열 순서 자체는 무시하고 stepId/nextStepId 연결만 따라간다.",
+    "PURPOSE01에서 선택한 대출목적에 따라 <CASE_INFO> 슬롯이 INFO_BUY/INFO_REFI/INFO_FUNDS/INFO_DEPOSIT 중 하나로 결정된다.",
+    "한 번의 상담(한도조회)에서는 하나의 대출목적만 선택 가능하다. 자연어 발화가 복수 목적으로 해석되면 임의로 하나를 선택하지 않고 재질문한다.",
+    "ADDRESS 섹션은 APPLY(상담 신청) 작성 중 '담보물건 주소' 필드에서 호출되는 공용 서브플로우이며, 완료 후 APPLY02로 복귀한다.",
+    "LIMIT_RATE05(대출 신청 확정)는 자동화된 한도조회·상품선택 플로우의 최종 성공 종착점이고, APPLY(상담 신청)는 상담사 콜백을 요청하는 별개의 대안 종착점이다(여러 지점에서 진입 가능).",
+    "MORTGAGE는 JEONSE(INTEGRATED/HUG/HF/SGI)와 완전히 분리된 상담 Domain이다. JEONSE의 Knowledge/Flow/Slot/Q&A/eligibility/spec overlay를 참조하거나 혼합하지 않는다."
+  ],
+
+  "domainIsolation": {
+    "loanDomain": "MORTGAGE",
+    "appliesTo": ["MORTGAGE"],
+    "note": "이 overlay는 loan_domain === 'MORTGAGE'인 세션에서만 사용한다. JEONSE 상담(HUG/SGI/HF/INTEGRATED) 중에는 이 파일을 참조하지 않으며, JEONSE의 spec_overlay.json/eligibility 로직도 MORTGAGE 상담에서는 사용하지 않는다.",
+    "sourcePath": "DataSet/system_prompt_common.txt 섹션 4(Domain 데이터 격리 원칙), 섹션 10(QA/fewshot/overlay 공통 사용 원칙)"
+  },
+
+  "slotValidation": [
+    {
+      "slot": "req_check_rate_done",
+      "type": "gate",
+      "requiresStep": "REQUIRED_CHECK02_01",
+      "sourcePath": "mortgage_combined.json > REQUIRED_CHECK01 > option[0].completionSlot; option[4].enabledWhen"
+    },
+    {
+      "slot": "req_check_prepay_done",
+      "type": "gate",
+      "requiresStep": "REQUIRED_CHECK03_01",
+      "sourcePath": "mortgage_combined.json > REQUIRED_CHECK01 > option[1].completionSlot; option[4].enabledWhen"
+    },
+    {
+      "slot": "req_check_collateral_done",
+      "type": "gate",
+      "requiresStep": "REQUIRED_CHECK04_01",
+      "sourcePath": "mortgage_combined.json > REQUIRED_CHECK01 > option[2].completionSlot; option[4].enabledWhen"
+    },
+    {
+      "slot": "req_check_rights_done",
+      "type": "gate",
+      "requiresStep": "REQUIRED_CHECK05_01",
+      "sourcePath": "mortgage_combined.json > REQUIRED_CHECK01 > option[3].completionSlot; option[4].enabledWhen"
+    }
+  ],
+
+  "gatingRules": [
+    {
+      "ruleId": "GR_01",
+      "description": "금소법 제19조 필수 고지사항 4개 항목을 모두 열람하기 전에는 '모두 확인했어요'를 선택할 수 없다.",
+      "step": "REQUIRED_CHECK01",
+      "requiresAllSlots": [
+        "req_check_rate_done",
+        "req_check_prepay_done",
+        "req_check_collateral_done",
+        "req_check_rights_done"
+      ],
+      "enabledOption": "모두 확인했어요.",
+      "nextStepId": "TERMS01",
+      "sourcePath": "mortgage_combined.json > REQUIRED_CHECK01.botMessage(※ 내용을 제대로 이해하지 못한 상태에서 확인했다고 선택하면...); REQUIRED_CHECK01 > option[4].enabledWhen"
+    }
+  ],
+
+  "noArbitraryInference": [
+    {
+      "ruleId": "NAI_01",
+      "description": "대출목적(loanPurpose)이 자연어로 복수 목적으로 해석되면 임의로 하나를 선택하지 않고 재질문한다.",
+      "step": "PURPOSE01",
+      "sourcePath": "mortgage_combined.json > PURPOSE01.notes"
+    },
+    {
+      "ruleId": "NAI_02",
+      "description": "KB시세 검색 결과가 여러 건이면 상담봇이 임의로 하나를 선택하지 않고 사용자가 직접 선택하도록 한다.",
+      "step": "APT_PRICE02_API",
+      "sourcePath": "mortgage_combined.json > APT_PRICE02_API.notes"
+    },
+    {
+      "ruleId": "NAI_03",
+      "description": "KB시세 조회가 되지 않으면 임의의 시세나 유사 아파트 가격을 적용하지 않고, 상담 신청 여부만 안내한다.",
+      "step": "APT_PRICE_NORESULT",
+      "sourcePath": "mortgage_combined.json > APT_PRICE_NORESULT.notes"
+    },
+    {
+      "ruleId": "NAI_04",
+      "description": "LTV 가능금액·비율은 상담봇이 직접 계산하지 않는다. LTV조회 apiCall 결과값만 그대로 안내한다.",
+      "step": "LTV01",
+      "sourcePath": "mortgage_combined.json > LTV01.apiCall.note"
+    }
+  ],
+
+  "slotLifecycle": {
+    "description": "MORTGAGE 슬롯은 현재 버튼 선택(userAction.options[].setsState)만으로 확정되며, JEONSE처럼 자유발화 NLU 추론을 거치는 slot 상태 전이(unknown/inferred/confirmed/contradicted)는 아직 적용하지 않는다. 이 필드는 향후 자유발화 슬롯 추론을 도입할 경우를 대비한 최소 정의다.",
+    "states": {
+      "unknown": "해당 step을 아직 통과하지 않은 상태. 라우팅 불가.",
+      "confirmed": "버튼 명시 선택으로 값이 확정된 상태. 라우팅 가능."
+    },
+    "reusePolicy": {
+      "note": "현재 mortgage_combined.json의 각 옵션은 nextStepId가 이미 명시적으로 고정되어 있어, JEONSE의 productFlowReentry 같은 '이미 confirmed된 슬롯으로 step을 건너뛰는' 재사용 로직이 필요하지 않다."
+    }
+  },
+
+  "knownSlots": {
+    "description": "mortgage_combined.json의 userAction.options[].setsState / completionSlot에서 수집한 상태값 전체 목록 (참고용).",
+    "values": [
+      "loanPurpose",
+      "household_house_count",
+      "existing_mortgage_yn",
+      "tenant_exists_yn",
+      "carrierType",
+      "ratePlan",
+      "req_check_rate_done",
+      "req_check_prepay_done",
+      "req_check_collateral_done",
+      "req_check_rights_done"
+    ],
+    "sourcePath": "mortgage_combined.json > flow.steps[].userAction.options[].setsState, completionSlot"
+  },
+
+  "notApplicable": {
+    "description": "JEONSE의 spec_overlay.json에 있는 아래 항목들은 MORTGAGE 구조상 해당하지 않아 이 overlay에 포함하지 않는다.",
+    "routingRules": "JEONSE는 HUG/SGI/HF 3개 상품 중 슬롯 조건에 따라 상품을 제외/추천하는 비교 로직이 필요하지만, MORTGAGE는 단일 상품(단일 flow)이라 상품 간 제외 규칙이 존재하지 않는다.",
+    "virtualSteps": "JEONSE의 INTEGRATED는 여러 상품 flow를 합성한 가상 스텝(virtualSteps)이 필요하지만, MORTGAGE는 mortgage_combined.json 자체가 PURPOSE01부터 완결된 실제 step 그래프이므로 별도 가상 스텝이 필요 없다.",
+    "stepPatches": "JEONSE는 상품별 combined json에 공통 슬롯 의미를 덧씌우는 patch가 필요하지만, MORTGAGE는 단일 파일이라 patch 대상이 없다."
+  },
+
+  "_changeLog": [
+    {
+      "date": "2026-08-11",
+      "version": "1.1.0",
+      "changes": [
+        "revision을 mortgage_combined.json 1.1.0에 동기화(version 0.1.0 → 1.1.0).",
+        "combined.json의 exitStepIds 정정(REQUIRED_CHECK→REQUIRED_CHECK01, EDD→EDD07, EASY_AUTH→EASY_AUTH05_API) 및 sectionOrder 정정(JOINT_OWNER↔CASE_INFO), testMode 도입과 대조 검증. gatingRules/knownSlots/principles는 여전히 유효해 내용 변경 없음."
+      ]
+    }
+  ]
+}

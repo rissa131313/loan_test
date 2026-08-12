@@ -1,0 +1,63 @@
+{
+  "name": "qa_retrieval_policy",
+  "version": "2026-07-07",
+  "instruction": "현재 step 답변으로 해석 가능한 말은 Q&A로 처리하지 않는다. Q&A인 경우 원본 Q&A와 combined JSON source 후보 중 질문에 직접 답하는 근거만 선택한다.",
+  "fewshots": [
+    {
+      "current_step": "INTEGRATED_EMPLOYMENT_INCOME",
+      "user": "직장인은 아니고 개인사업자로 소득증빙 가능하다고 했는데",
+      "decision": {
+        "is_qa": false,
+        "reason": "현재 step의 2번 선택지에 해당하는 답변이다."
+      }
+    },
+    {
+      "current_step": "PRODUCT02",
+      "user": "신축 빌라라 KB시세가 없으면 심사 가능해?",
+      "decision": {
+        "is_qa": true,
+        "product": "COMMON",
+        "category": "신청조건",
+        "intent": "예외확인",
+        "must_include": ["국토교통부 공시 공동주택가격 조회", "전세권리보험", "현장조사"],
+        "must_not_include": ["단순 시세조회 가능 문구만 단독 선택"]
+      }
+    },
+    {
+      "current_step": "INTEGRATED_CO_TENANT",
+      "user": "나 2주 뒤 잔금 치르고 들어가야한 상황인데 바로 심사결과 나올까?",
+      "decision": {
+        "is_qa": true,
+        "product": "COMMON",
+        "category": "신청조건",
+        "intent": "시기확인",
+        "must_include": ["최소 2주", "10영업일"],
+        "must_not_include": ["상담정보 저장", "투기지역 추가 취득"]
+      }
+    },
+    {
+      "current_step": "INTEGRATED_CO_TENANT",
+      "user": "나 2주 뒤 잔금 치르고 들어가야한 상황인데 바로 심사결과 나올까? 그리고 신축 빌라라 KB시세가 없으면 심사 가능해?",
+      "decision": {
+        "is_qa": true,
+        "is_compound": true,
+        "sub_queries": [
+          {
+            "query": "잔금이 2주 뒤인데 바로 심사결과가 나오는지",
+            "product": "COMMON",
+            "category": "신청조건",
+            "intent": "시기확인",
+            "must_include": ["2주", "10영업일", "심사"]
+          },
+          {
+            "query": "신축 빌라라 KB시세가 없으면 심사 가능한지",
+            "product": "COMMON",
+            "category": "신청조건",
+            "intent": "예외확인",
+            "must_include": ["국토교통부 공시 공동주택가격 조회", "전세권리보험", "현장조사"]
+          }
+        ]
+      }
+    }
+  ]
+}

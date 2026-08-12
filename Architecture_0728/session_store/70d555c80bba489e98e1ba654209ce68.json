@@ -1,0 +1,74 @@
+{
+  "session_id": "70d555c80bba489e98e1ba654209ce68",
+  "product_code": "INTEGRATED",
+  "model_provider": "openai",
+  "current_step_id": null,
+  "history": [
+    {
+      "role": "user",
+      "content": "저 외국인인데 전세대출 신청 가능해요?",
+      "metadata": {
+        "syntheticPolicy": {
+          "type": "out_of_scope_handoff",
+          "details": {
+            "category": "applicant",
+            "matched": "외국인"
+          }
+        }
+      }
+    },
+    {
+      "role": "assistant",
+      "content": "말씀하신 '외국인' 관련 신청 대상 자격은(는) 원본 상담 자료로는 충족 여부를 확정하기 어렵습니다.\n\n신청 대상 자격 요건에 따라 판단이 달라질 수 있어 비대면으로는 진행이 어렵습니다. 자세한 신청 가능 여부는 영업점 또는 상담원을 통해 확인해 주세요.",
+      "metadata": {
+        "productCode": "INTEGRATED",
+        "modelProvider": "openai",
+        "answerSource": "synthetic-policy:terminal-action",
+        "answerError": null,
+        "stepId": null,
+        "section": "APPLY",
+        "type": "terminal",
+        "slots": {},
+        "syntheticPolicy": {
+          "type": "out_of_scope_handoff",
+          "reason": "APPLY step has terminal choices without nextStepId in original JSON",
+          "details": {
+            "category": "applicant",
+            "matched": "외국인"
+          }
+        },
+        "trace": [
+          {
+            "stage": "TERMINAL_ACTION",
+            "summary": "원본 APPLY terminal 선택지에 nextStepId가 없어 엔진 정책으로 종료 응답 처리",
+            "data": {
+              "policyType": "out_of_scope_handoff",
+              "details": {
+                "category": "applicant",
+                "matched": "외국인"
+              }
+            }
+          },
+          {
+            "stage": "FINAL_ANSWER",
+            "summary": "화면에 출력할 최종 상담 메시지",
+            "data": {
+              "sessionId": "70d555c80bba489e98e1ba654209ce68",
+              "modelProvider": "openai",
+              "productCode": "INTEGRATED",
+              "stepId": null,
+              "section": "APPLY",
+              "type": "terminal",
+              "message": "말씀하신 '외국인' 관련 신청 대상 자격은(는) 원본 상담 자료로는 충족 여부를 확정하기 어렵습니다.\n\n신청 대상 자격 요건에 따라 판단이 달라질 수 있어 비대면으로는 진행이 어렵습니다. 자세한 신청 가능 여부는 영업점 또는 상담원을 통해 확인해 주세요.",
+              "options": [],
+              "isTerminal": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "slots": {},
+  "flow_state": {},
+  "is_terminal": true
+}

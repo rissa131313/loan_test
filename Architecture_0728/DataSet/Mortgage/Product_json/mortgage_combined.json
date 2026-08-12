@@ -1,0 +1,4657 @@
+{
+  "_meta": {
+    "type": "combined",
+    "description": "신한은행 주택담보대출 챗봇/에이전트 상담 통합 파일 — Figma 플로우(node 109:283028, 19개 섹션)에서 추출한 Relation + Flow 병합본",
+    "usage": [
+      "1. 사용자 질문이 들어오면 relation.relationFlows에서 entrySection을 찾아 sectionOrder를 먼저 확인한다.",
+      "2. entrySection이 sectionOrder[0]과 다를 경우, 해당 relationFlow의 redirectMessage를 먼저 출력한 뒤 sectionOrder[0]부터 플로우를 시작한다.",
+      "3. 기본 상담 순서는 PURPOSE → APT_PRICE → JOINT_OWNER → <CASE_INFO> → LTV 순으로 진행한다. PURPOSE01에서 선택한 대출목적에 따라 <CASE_INFO>가 INFO_BUY/INFO_REFI/INFO_FUNDS/INFO_DEPOSIT 중 하나로 결정된다. flow.steps 배열 순서 자체는 무시하고 stepId/nextStepId 연결을 따른다.",
+      "4. 각 step 출력 시 botMessage 텍스트와 userAction.options(또는 form.fields) 선택지만 노출한다.",
+      "5. [Information], [Question], [Options], [Answer], [Action], [API], [Result] 등 대괄호 레이블과 stepId, nodeId, source, notes 등 내부 필드는 절대 출력하지 않는다.",
+      "6. 한 번에 하나의 step만 출력하고, 반드시 사용자 응답을 기다린 후 다음 step으로 이동한다.",
+      "7. ADDRESS 섹션은 APPLY(상담 신청) 작성 중 '담보물건 주소' 필드에서 호출되는 공용 서브플로우이며, 완료 후 APPLY02로 복귀한다.",
+      "8. LIMIT_RATE05(대출 신청 확정)는 자동화된 한도조회·상품선택 플로우의 최종 성공 종착점이며, APPLY(상담 신청)는 상담사 콜백을 요청하는 별개의 대안 종착점이다(플로우 중 여러 지점에서 진입 가능)."
+    ],
+    "revision": "1.2.1",
+    "modifiedAt": "2026-08-12",
+    "changeLog": [
+      {
+        "date": "2026-08-12",
+        "version": "1.2.1",
+        "changes": [
+          "진짜 근본 원인 확인(실제 실행 코드 app/flow_engine.py 기준): _resolve_next_step()이 outer type=question이면서 userAction.type=input(자유 텍스트, 옵션 없음)인 스텝의 nextStepId를 아예 읽지 않는 코드 버그가 있었음. type=api 스텝에만 그 fallback이 있었음. 이 때문에 APT_PRICE01(아파트명+동/읍/면 입력)에서 무엇을 입력하든(테스트용 '강남상가아파트, 논현동' 포함) None이 반환되어 '선택하신 내용을 정확히 확인하기 어렵습니다' 응답에 갇혀 다음 스텝으로 전혀 진행되지 않았음. (동일 패턴의 ADDRESS01/LTV03/PHONE_AUTH06 등 다른 자유 텍스트 입력 스텝들도 같은 코드 버그의 영향을 받고 있었음.)",
+          "app/flow_engine.py._resolve_next_step 수정: options가 없고 nextStepId가 정의된 스텝이 type=api이거나 userAction.type=input이면 사용자가 값을 입력한 즉시 nextStepId로 진행하도록 조건을 일반화함.",
+          "위 코드 수정을 전제로, APT_PRICE01.nextStepId를 APT_PRICE02_API에서 APT_PRICE05_API로 직접 변경: 아파트명+동/읍/면 입력 즉시(중간의 여의도 고정 검색결과선택/평형/동/호 단계를 거치지 않고) 강남상가아파트 고정 KB시세 결과로 바로 이동하도록 함.",
+          "APT_PRICE02_API/APT_PRICE04/APT_PRICE04_DONG/APT_PRICE04_HO notes에 '테스트 모드에서는 미사용(legacy, 실제 서비스 전환 시에만 사용)' 명시.",
+          "app/flow_engine.py 수정 후 실제 세션으로 재현 테스트: 주택담보대출→아파트 구입하기→'강남상가아파트, 논현동' 입력 시 곧바로 APT_PRICE05_API 고정 결과가 출력되고 JOINT_OWNER01로 정상 진행됨을 확인. scripts/smoke_test.py, scripts/scenario_test.py 회귀 테스트 통과."
+        ]
+      },
+      {
+        "date": "2026-08-11",
+        "version": "1.1.1",
+        "changes": [
+          "APT_PRICE02_API.testMock에 queryExamples 추가: 검색어 '강남'에 대한 예시 결과로 '강남상가아파트(주상복합 94세대, 서울 강남구 압구정로2길 46)'를 등록. 기본값(여의도 3건)은 유지.",
+          "가격 정보는 여전히 testMode.kbPriceLookup 규칙에 따라 8억 4천만원으로 고정되며, 이 예시는 검색 결과 선택지에만 영향을 준다."
+        ]
+      },
+      {
+        "date": "2026-08-11",
+        "version": "1.2.0",
+        "changes": [
+          "사용자 요청에 따라 시세조회 Mock 방식을 전면 교체: '가격만 8억4천만원 고정 + 사용자 실제 선택 주소/평형/동/호 유지' 방식을 폐기하고, 'KB시세조회/시세조회 API 호출/주택 시세 확인이 필요한 모든 경우 강남상가아파트 고정 결과를 항상 전체 출력'하는 방식으로 변경.",
+          "APT_PRICE02_API.testMock.queryExamples(강남 검색 시 강남상가아파트를 검색 후보로 노출) 제거.",
+          "APT_PRICE05_API의 templateSlots/fixedKbPrice 제거, testMock.fixedResult(강남상가아파트 전체 텍스트)로 대체. 사용자가 실제 선택한 아파트/평형/동/호와 무관하게 동일 결과를 출력.",
+          "LTV01의 botMessage/apiCall.note/notes를 고정 Mock 결과 기준으로 갱신.",
+          "_meta.testMode.kbPriceLookup을 mockMode: fixedFullResult 구조로 재정의(fixedKbPrice 단일 숫자 → fixedResult 전체 텍스트)."
+        ]
+      }
+    ],
+    "testMode": {
+      "enabled": true,
+      "kbPriceLookup": {
+        "callRealApi": false,
+        "mockMode": "fixedFullResult",
+        "fixedResult": {
+          "propertyLabel": "강남상가아파트, 주상복합 94세대 (53년차), 39.01~159.41m², 투기지역용적률 387.2311%, 건폐율 59.2333%, 강남구 압구정로2길 46",
+          "priceInfo": "계약일 2026.01.26 월세, 공급/전용면적 65B/65m², 동/층 3층, 갱신 5,000만/80만원"
+        },
+        "rule": "상담 중 KB시세조회가 필요한 경우, 시세조회 API 호출이 필요한 경우, 주택 시세 확인이 필요한 경우, 사용자가 '강남상가아파트'를 입력한 경우, 시세조회 결과를 출력해야 하는 경우 모두 실제 API를 호출하지 않고 위 고정 결과를 항상 전체 출력한다. 사용자가 APT_PRICE 단계에서 실제로 어떤 아파트·평형·동·호를 검색·선택했는지와 무관하게 동일한 고정 결과를 사용한다.",
+        "skipIntermediateSteps": "APT_PRICE01(아파트명+동/읍/면 입력)의 실제 flow.steps.nextStepId 값이 APT_PRICE05_API를 직접 가리키도록 되어 있어, 응답 즉시 APT_PRICE02_API(검색결과선택)·APT_PRICE04(평형)·APT_PRICE04_DONG(동)·APT_PRICE04_HO(호) 단계를 모두 생략하고 고정 결과로 직행한다. 주의: 이 _meta.testMode 블록 자체(enabled/callRealApi/mockMode 등)는 app/flow_engine.py가 런타임에 참조하는 값이 아니라 순수 문서화 메모다 — 실제 분기는 flow.steps 안의 nextStepId 값으로만 결정된다. 원래는 이 4개 단계가 옛 '여의도' mock 선택지를 갖고 있어 사용자의 실제 입력과 무관한 고정 select 옵션이었는데, 여기에 더해 app/flow_engine.py._resolve_next_step()이 outer type=question + userAction.type=input인 자유 텍스트 스텝의 nextStepId를 아예 읽지 못하는 코드 버그가 있어 '강남상가아파트'를 입력해도 APT_PRICE01에서부터 진행이 막혔다(2026-08-12, 코드 버그 수정 + nextStepId 변경으로 해결). 해당 4개 단계는 실제 서비스 전환(실제 KB시세 API 연동 코드 추가) 시에만 사용하는 legacy 경로로 유지한다."
+      },
+      "phoneAuth": {
+        "callRealApi": false,
+        "sendRealSms": false,
+        "behavior": "화면 흐름은 유지하되 통신사 명의확인·인증번호 검증은 테스트 성공값으로 처리한다."
+      },
+      "certificateAuth": {
+        "callRealApi": false,
+        "behavior": "간편/금융인증서 선택 화면은 유지하되 인증서 호출·상태조회는 테스트 성공값으로 처리한다."
+      },
+      "domainIsolation": "주택담보대출 테스트용 KB시세 및 담보 선택 상태를 HUG/HF/SGI 등 전세대출 상담에 승계하거나 혼용하지 않는다."
+    }
+  },
+  "relation": {
+    "schema": "consultation-relation-v1",
+    "description": "신한은행 주택담보대출 챗봇 Relation 정의 — 섹션(RelationGroup) 단위 구조와 섹션 간·스텝 간 연결 흐름 스키마",
+    "version": "1.1.0",
+    "figmaFileKey": "jHmdWfZXmP5NsNVcindq0C",
+    "figmaRelationSchemaNodeId": null,
+    "figmaProductFlowNodeId": "109:283028",
+    "relationGroups": [
+      {
+        "groupId": "RG_PURPOSE",
+        "section": "PURPOSE",
+        "sectionNodeId": "98:200449",
+        "label": "대출목적 선택",
+        "description": "사용자가 4가지 대출목적(아파트 구입/대환/생활안정자금/임차보증금 반환) 중 하나를 선택하는 진입 바텀시트",
+        "entryStepId": "PURPOSE01",
+        "exitStepIds": [
+          "PURPOSE01"
+        ],
+        "terminalStepIds": [
+          "PURPOSE01_CLOSE"
+        ],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_APT_PRICE",
+        "section": "APT_PRICE",
+        "sectionNodeId": "109:203550",
+        "label": "아파트 시세조회",
+        "description": "담보 대상 아파트를 검색하고 평형/동/호 확인 후 KB시세를 조회하는 단계",
+        "entryStepId": "APT_PRICE01",
+        "exitStepIds": [
+          "APT_PRICE05_API"
+        ],
+        "terminalStepIds": [
+          "APT_PRICE_TERM_CONSULT",
+          "APT_PRICE_TERM_END"
+        ],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_INFO_BUY",
+        "section": "INFO_BUY",
+        "sectionNodeId": "112:61545",
+        "label": "추가정보 입력 - 아파트 구입하기",
+        "description": "대출목적으로 '아파트 구입하기'를 선택한 고객에게 세대 주택보유 수를 확인하고, 무주택/1주택 여부에 따라 생애최초·서민실수요자 여부 또는 기존주택 처분계획·기존 담보대출 보유 여부를 순차적으로 확인한다.",
+        "entryStepId": "INFO_BUY01",
+        "exitStepIds": [
+          "INFO_BUY02_DONE",
+          "INFO_BUY03_DONE"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_INFO_REFI",
+        "section": "INFO_REFI",
+        "sectionNodeId": "112:62641",
+        "label": "추가정보 입력 - [CASE 2] 대출목적: 주택담보대출 갈아타기",
+        "description": "대출목적으로 '주택담보대출 갈아타기(대환)'를 선택한 고객에게 한도·금리 산출에 필요한 세대보유 주택수, 기존 주담대 보유 여부, 임차인 존재 여부, 대환금액을 확인한다. Figma 원 화면은 하나의 폼 카드이나 통합 상담 파일에서는 항목별 대화 스텝으로 분리해 순차 입력받는다.",
+        "entryStepId": "INFO_REFI01",
+        "exitStepIds": [
+          "INFO_REFI01_04"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_INFO_FUNDS",
+        "section": "INFO_FUNDS",
+        "sectionNodeId": "113:63432",
+        "label": "추가정보 입력 - [CASE 3] 대출목적: 생활안정자금 받기",
+        "description": "대출목적으로 '생활안정자금 받기'를 선택한 고객에게 한도·금리 산출에 필요한 세대보유 주택수, 기존 주담대 보유 여부, 임차인 존재 여부를 확인한다. Figma 원 화면은 하나의 폼 카드이나 통합 상담 파일에서는 항목별 대화 스텝으로 분리해 순차 입력받는다.",
+        "entryStepId": "INFO_FUNDS01",
+        "exitStepIds": [
+          "INFO_FUNDS01_03"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_INFO_DEPOSIT",
+        "section": "INFO_DEPOSIT",
+        "sectionNodeId": "113:63859",
+        "label": "추가정보 입력 - [CASE 4] 대출목적: 세입자에게 보증금 돌려주기",
+        "description": "대출목적으로 '세입자에게 보증금 돌려주기(임차보증금 반환)'를 선택한 고객에게 세대보유 주택수, 기존 주담대 보유 여부, 반환할 보증금액을 확인한다. Figma 원 화면은 하나의 폼 카드이나 통합 상담 파일에서는 항목별 대화 스텝으로 분리해 순차 입력받는다.",
+        "entryStepId": "INFO_DEPOSIT01",
+        "exitStepIds": [
+          "INFO_DEPOSIT01_03"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_JOINT_OWNER",
+        "section": "JOINT_OWNER",
+        "sectionNodeId": "109:282708",
+        "label": "공동명의여부 선택",
+        "description": "담보주택의 단독/공동명의 여부와 공동명의인과의 관계를 확인하는 단계",
+        "entryStepId": "JOINT_OWNER01",
+        "exitStepIds": [
+          "JOINT_OWNER_COMPLETE"
+        ],
+        "terminalStepIds": [
+          "JOINT_OWNER_TERM_CONSULT"
+        ],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_LTV",
+        "section": "LTV",
+        "sectionNodeId": "113:64688",
+        "label": "LTV 확인",
+        "description": "고객이 입력한 정보(대출목적, KB시세/평형·동·호, 공동명의 여부, 주담대 보유 여부, 세대 주택 보유 수, 주택 처분 여부 등)를 바탕으로 LTV 조회 API를 호출해 가능금액과 LTV 비율을 산출·제시하고, 금리방식과 대출 희망일을 선택받는 섹션. 두 화면(SCCSLPDCOL0101S18, SCCSLPDCOL0101S18_done+tooltip)은 동일 화면의 입력 전/입력 후 상태이며, 하나의 카드형 화면을 대화 턴으로 분해하여 재구성함.",
+        "entryStepId": "LTV01",
+        "exitStepIds": [
+          "LTV03"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_REQUIRED_CHECK",
+        "section": "REQUIRED_CHECK",
+        "sectionNodeId": "113:64699",
+        "label": "필수 확인사항 확인",
+        "description": "담보대출 실행 전 금소법 제19조 제1항에 따른 4대 금융상품 중요사항(금리 및 변동여부 / 중도상환수수료·상환조건 / 담보물·금융소비자 부담금액 / 고객 권리사항)을 고객이 각각 열람·확인해야 하는 필수 고지 플로우. 각 항목을 실제로 열람하고 개별 확인 버튼을 눌러야 완료 처리되며, 4개 항목이 모두 확인된 후에만 최종 확인 버튼이 활성화되어 다음 단계로 진행된다.",
+        "entryStepId": "REQUIRED_CHECK01",
+        "exitStepIds": [
+          "REQUIRED_CHECK01"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_TERMS",
+        "section": "TERMS",
+        "sectionNodeId": "113:66150",
+        "label": "약관동의",
+        "description": "LTV 확인 후 대출 진행을 위해 필수/선택 약관에 동의받는 섹션. 두 화면(SCCSCMNCOM0101S_약관동의전, SCCSCMNCOM0101S_약관동의완료)은 동일 화면의 동의 전/후 상태. 필수 약관이 모두 동의되어야 다음 단계로 진행 가능하며, 선택 동의(상세 동의서) 및 알림 수신 채널 선택은 진행을 막지 않는다.",
+        "entryStepId": "TERMS01",
+        "exitStepIds": [
+          "TERMS02"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_PHONE_AUTH",
+        "section": "PHONE_AUTH",
+        "sectionNodeId": "113:68369",
+        "label": "휴대폰 본인확인",
+        "description": "통신사 기반 휴대폰 본인인증 플로우 (정보입력 → 약관동의 → 명의확인 → 인증번호 발송/검증 → 완료)",
+        "entryStepId": "PHONE_AUTH01",
+        "exitStepIds": [
+          "PHONE_AUTH09_SUCCESS"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_SUITABILITY",
+        "section": "SUITABILITY",
+        "sectionNodeId": "113:70088",
+        "label": "적합/적정성 판단",
+        "description": "본인인증 완료 후 적합성(자본시장법 취지의 적합성원칙) 진단에 필요한 고객정보(취약금융소비자 여부, 대출용도, 변제계획, 연간소득, 부채규모, 고정지출, 신용점수, 연령, 금융소비자구분)를 입력받는 단계. 모든 항목이 입력되기 전에는 고객확인의무(EDD) 단계로 이동하지 않는다. 상담봇은 고객의 직업/소득/나이를 근거로 답을 대신 선택할 수 없다.",
+        "entryStepId": "SUITABILITY01",
+        "exitStepIds": [
+          "SUITABILITY03",
+          "SUITABILITY04"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_EDD",
+        "section": "EDD",
+        "sectionNodeId": "113:72493",
+        "label": "고객정보확인 EDD (강화된 고객확인)",
+        "description": "적합성 진단 이후, 특정금융거래보고법 제5조의2(금융회사의 고객확인의무)에 따라 고객의 직업을 확인하고 필요 시 개인사업자번호를 검증한다. 확인이 완료되면 AML/위험평가를 거쳐 통과 시 공공마이데이터(MYDATA) 조회로 넘어가고, 위험평가대상으로 판정되면 대출 신청이 거절되며 상담을 종료한다.",
+        "entryStepId": "EDD01",
+        "exitStepIds": [
+          "EDD07"
+        ],
+        "terminalStepIds": [
+          "EDD_TERM"
+        ],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_MYDATA",
+        "section": "MYDATA",
+        "sectionNodeId": "113:73585",
+        "label": "공공마이데이터 정보조회",
+        "description": "EDD(고객확인의무) 통과 후, 공공 마이데이터를 통해 신용정보/재직정보/소득정보/기존 대출정보/MI·MCI 관련 정보를 순차 조회하는 로딩 단계. 조회 성공 결과는 DSR 산출에 사용된다. 조회 실패 시 소득 0원 또는 기존 대출 없음으로 임의 처리해서는 안 되며, 간편본인인증 방식으로 재조회해야 하고, 간편인증까지 완료되지 않으면 조회 성공으로 처리하지 않는다.",
+        "entryStepId": "MYDATA01",
+        "exitStepIds": [
+          "MYDATA04"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_EASY_AUTH",
+        "section": "EASY_AUTH",
+        "sectionNodeId": "113:74092",
+        "label": "간편인증",
+        "description": "본인 확인을 위한 간편인증서(네이버/카카오/토스/패스/금융인증서) 선택, 약관동의, 인증서 호출, 외부 인증앱 인증, 인증 결과 확인까지의 흐름. 이 섹션은 MYDATA(공공마이데이터, node SCCSCMNCOM0301S02) 완료 후 진입하는 것으로 연결선(SCCSCMNCOM0301S02_공공마이데이터 --> SCCSCMNCOM0101S01_간편인증서 선택)에서 확인됨. 인증서 호출 실패/인증 미완료/인증 시간만료는 모두 재시도(soft retry) 흐름이며 하드 부적격 종료가 아님. 최종 인증 성공(LP06) 후 SCRAPING 섹션으로 직행함(연결선: SCCSCMNCOM0101P03_LP06 --> SCCSCMNCOM0301S03_스크래핑).",
+        "entryStepId": "EASY_AUTH01",
+        "exitStepIds": [
+          "EASY_AUTH05_API"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_SCRAPING",
+        "section": "SCRAPING",
+        "sectionNodeId": "113:74330",
+        "label": "스크래핑",
+        "description": "간편인증으로 확보한 인증 세션을 이용해 은행/카드/대출 등 외부기관 데이터를 스크래핑(수집)하는 자동 진행 화면들(21%→46%→73%→100%). 완료 후 결과를 확인하여 문제가 없으면 LIMIT_RATE(한도/금리 안내) 섹션으로 넘어가고, 고객 정보를 확인할 수 없는 경우 대출 신청이 불가능하다는 하드 종료(부적격) 카드가 노출됨(SCCSCMNCOM0401S02). EASY_AUTH의 LP06(고객인증완료) 화면에서 바로 진입한다(연결선: SCCSCMNCOM0101P03_LP06 --> SCCSCMNCOM0301S03_스크래핑).",
+        "entryStepId": "SCRAPING01",
+        "exitStepIds": [
+          "SCRAPING05_API"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_LIMIT_RATE",
+        "section": "LIMIT_RATE",
+        "sectionNodeId": "113:75068",
+        "label": "한도/금리 확인",
+        "description": "스크래핑된 소득·부채 정보를 바탕으로 계산된 대출 한도와 금리를 안내하고, 공동명의 여부에 따라 상품 선택 또는 공동명의인 동의로 분기하는 결과 확인 구간",
+        "entryStepId": "LIMIT_RATE01",
+        "exitStepIds": [
+          "LIMIT_RATE05",
+          "LIMIT_RATE06",
+          "LIMIT_RATE07"
+        ],
+        "terminalStepIds": [
+          "LIMIT_RATE05",
+          "LIMIT_RATE06",
+          "LIMIT_RATE07"
+        ],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_APPLY",
+        "section": "APPLY",
+        "sectionNodeId": "109:201747",
+        "label": "상담 신청",
+        "description": "고객이 이름/휴대폰번호/담보물건 주소/상담 가능 시간을 입력하고 대출 상담사에게 연락받을 상담을 신청하는 플로우. 신청 전 상담 가능 시간(영업일 09~18시) 여부를 확인하며, 실제 대출 접수/승인과는 별개의 절차임.",
+        "entryStepId": "APPLY01",
+        "exitStepIds": [
+          "APPLY04",
+          "APPLY_UNAVAILABLE"
+        ],
+        "terminalStepIds": [
+          "APPLY04",
+          "APPLY_UNAVAILABLE"
+        ],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      },
+      {
+        "groupId": "RG_ADDRESS",
+        "section": "ADDRESS",
+        "sectionNodeId": "109:203365",
+        "label": "주소검색 (담보물건 주소)",
+        "description": "상담신청 시 입력하는 담보물건 주소를 검색하고 상세주소를 확정하는 단계 (KB시세조회용 주소와는 별도 상태값)",
+        "entryStepId": "ADDRESS01",
+        "exitStepIds": [
+          "ADDRESS_COMPLETE"
+        ],
+        "terminalStepIds": [],
+        "cardColor": "white",
+        "terminalCardColor": "grey",
+        "source": "figma"
+      }
+    ],
+    "relationFlows": [
+      {
+        "entrySection": "PURPOSE",
+        "sectionOrder": [
+          "PURPOSE",
+          "APT_PRICE",
+          "JOINT_OWNER",
+          "<CASE_INFO: INFO_BUY|INFO_REFI|INFO_FUNDS|INFO_DEPOSIT>",
+          "LTV",
+          "REQUIRED_CHECK",
+          "TERMS",
+          "PHONE_AUTH",
+          "SUITABILITY",
+          "EDD",
+          "MYDATA",
+          "EASY_AUTH",
+          "SCRAPING",
+          "LIMIT_RATE",
+          "APPLY(선택적, 콜백요청시)"
+        ],
+        "note": "PURPOSE01에서 선택한 대출목적(loanPurpose)에 따라 <CASE_INFO> 슬롯이 INFO_BUY/INFO_REFI/INFO_FUNDS/INFO_DEPOSIT 중 하나로 확정된다. APPLY(상담 신청)는 자동화된 한도조회·상품선택이 끝난 뒤(LIMIT_RATE05) 별도 절차로 이어지는 대출신청과는 구분되는, 상담사 콜백을 요청하는 대안 종착점으로 여러 지점에서 진입 가능하다.",
+        "source": "figma",
+        "figmaNodeId": "109:283028"
+      },
+      {
+        "entrySection": "APT_PRICE",
+        "sectionOrder": [
+          "PURPOSE",
+          "APT_PRICE",
+          "JOINT_OWNER",
+          "<CASE_INFO: INFO_BUY|INFO_REFI|INFO_FUNDS|INFO_DEPOSIT>",
+          "LTV",
+          "REQUIRED_CHECK",
+          "TERMS",
+          "PHONE_AUTH",
+          "SUITABILITY",
+          "EDD",
+          "MYDATA",
+          "EASY_AUTH",
+          "SCRAPING",
+          "LIMIT_RATE",
+          "APPLY(선택적, 콜백요청시)"
+        ],
+        "redirectMessage": "아파트 시세조회를 도와드리겠습니다! 먼저 대출목적을 확인한 뒤 시세조회를 진행할게요.",
+        "source": "figma",
+        "figmaNodeId": "109:203550"
+      },
+      {
+        "entrySection": "LTV",
+        "sectionOrder": [
+          "PURPOSE",
+          "APT_PRICE",
+          "JOINT_OWNER",
+          "<CASE_INFO: INFO_BUY|INFO_REFI|INFO_FUNDS|INFO_DEPOSIT>",
+          "LTV",
+          "REQUIRED_CHECK",
+          "TERMS",
+          "PHONE_AUTH",
+          "SUITABILITY",
+          "EDD",
+          "MYDATA",
+          "EASY_AUTH",
+          "SCRAPING",
+          "LIMIT_RATE",
+          "APPLY(선택적, 콜백요청시)"
+        ],
+        "redirectMessage": "한도(LTV)를 안내해 드리겠습니다! 정확한 한도 산출을 위해 먼저 대출목적과 담보 아파트 정보를 확인한 후 한도조회로 넘어가겠습니다.",
+        "source": "figma",
+        "figmaNodeId": "113:64688"
+      },
+      {
+        "entrySection": "PHONE_AUTH",
+        "sectionOrder": [
+          "PURPOSE",
+          "APT_PRICE",
+          "JOINT_OWNER",
+          "<CASE_INFO: INFO_BUY|INFO_REFI|INFO_FUNDS|INFO_DEPOSIT>",
+          "LTV",
+          "REQUIRED_CHECK",
+          "TERMS",
+          "PHONE_AUTH",
+          "SUITABILITY",
+          "EDD",
+          "MYDATA",
+          "EASY_AUTH",
+          "SCRAPING",
+          "LIMIT_RATE",
+          "APPLY(선택적, 콜백요청시)"
+        ],
+        "redirectMessage": "본인확인을 도와드리겠습니다! 본인확인 전에 대출조건 확인과 약관동의가 먼저 필요해요. 순서대로 안내해드릴게요.",
+        "source": "figma",
+        "figmaNodeId": "113:68369"
+      },
+      {
+        "entrySection": "LIMIT_RATE",
+        "sectionOrder": [
+          "PURPOSE",
+          "APT_PRICE",
+          "JOINT_OWNER",
+          "<CASE_INFO: INFO_BUY|INFO_REFI|INFO_FUNDS|INFO_DEPOSIT>",
+          "LTV",
+          "REQUIRED_CHECK",
+          "TERMS",
+          "PHONE_AUTH",
+          "SUITABILITY",
+          "EDD",
+          "MYDATA",
+          "EASY_AUTH",
+          "SCRAPING",
+          "LIMIT_RATE",
+          "APPLY(선택적, 콜백요청시)"
+        ],
+        "redirectMessage": "한도와 금리를 안내해 드리겠습니다! 정확한 안내를 위해 대출조건 확인, 본인인증, 정보조회를 먼저 진행한 뒤 한도/금리 확인으로 넘어가겠습니다.",
+        "source": "figma",
+        "figmaNodeId": "113:75068"
+      },
+      {
+        "entrySection": "APPLY",
+        "sectionOrder": [
+          "APPLY"
+        ],
+        "note": "상담 신청(콜백 요청)은 독립적인 진입점으로, 플로우의 어느 지점에서든 고객이 요청하면 바로 진입 가능하다(대출 신청과는 별개 절차).",
+        "source": "figma",
+        "figmaNodeId": "109:201747"
+      }
+    ],
+    "sectionRelations": [
+      {
+        "relationId": "REL_01",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_PURPOSE",
+          "section": "PURPOSE",
+          "exitStepId": "PURPOSE01"
+        },
+        "to": {
+          "groupId": "RG_APT_PRICE",
+          "section": "APT_PRICE",
+          "entryStepId": "APT_PRICE01"
+        },
+        "condition": "대출목적 선택 완료",
+        "description": "대출목적 선택 → 담보 아파트 시세조회 시작"
+      },
+      {
+        "relationId": "REL_02",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_APT_PRICE",
+          "section": "APT_PRICE",
+          "exitStepId": "APT_PRICE05_API"
+        },
+        "to": {
+          "groupId": "RG_JOINT_OWNER",
+          "section": "JOINT_OWNER",
+          "entryStepId": "JOINT_OWNER01"
+        },
+        "condition": "아파트 시세조회 완료",
+        "description": "[통합 시 조정] 아파트 시세조회 완료(APT_PRICE05_API) → 공동명의 여부 확인으로 바로 진입(별도의 APT_PRICE_COMPLETE 스텝 없이, 대출목적별 추가정보 입력보다 먼저 확인)"
+      },
+      {
+        "relationId": "REL_03",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_JOINT_OWNER",
+          "section": "JOINT_OWNER",
+          "exitStepId": "JOINT_OWNER_COMPLETE"
+        },
+        "to": {
+          "groupId": "RG_INFO_BUY",
+          "section": "INFO_BUY",
+          "entryStepId": "INFO_BUY01"
+        },
+        "condition": "loanPurpose = 매매(아파트 구입하기)",
+        "description": "[통합 시 조정] 공동명의 여부 확인 완료 → 구입 목적 추가정보 입력"
+      },
+      {
+        "relationId": "REL_04",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_JOINT_OWNER",
+          "section": "JOINT_OWNER",
+          "exitStepId": "JOINT_OWNER_COMPLETE"
+        },
+        "to": {
+          "groupId": "RG_INFO_REFI",
+          "section": "INFO_REFI",
+          "entryStepId": "INFO_REFI01"
+        },
+        "condition": "loanPurpose = 대환(주택담보대출 갈아타기)",
+        "description": "[통합 시 조정] 공동명의 여부 확인 완료 → 대환 목적 추가정보 입력"
+      },
+      {
+        "relationId": "REL_05",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_JOINT_OWNER",
+          "section": "JOINT_OWNER",
+          "exitStepId": "JOINT_OWNER_COMPLETE"
+        },
+        "to": {
+          "groupId": "RG_INFO_FUNDS",
+          "section": "INFO_FUNDS",
+          "entryStepId": "INFO_FUNDS01"
+        },
+        "condition": "loanPurpose = 일반(생활안정자금 받기)",
+        "description": "[통합 시 조정] 공동명의 여부 확인 완료 → 생활안정자금 목적 추가정보 입력"
+      },
+      {
+        "relationId": "REL_05B",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_JOINT_OWNER",
+          "section": "JOINT_OWNER",
+          "exitStepId": "JOINT_OWNER_COMPLETE"
+        },
+        "to": {
+          "groupId": "RG_INFO_DEPOSIT",
+          "section": "INFO_DEPOSIT",
+          "entryStepId": "INFO_DEPOSIT01"
+        },
+        "condition": "loanPurpose = 임차반환(세입자에게 보증금 돌려주기)",
+        "description": "[통합 시 조정] 공동명의 여부 확인 완료 → 임차보증금 반환 목적 추가정보 입력"
+      },
+      {
+        "relationId": "REL_06",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_INFO_BUY",
+          "section": "INFO_BUY",
+          "exitStepId": "INFO_BUY02_DONE"
+        },
+        "to": {
+          "groupId": "RG_LTV",
+          "section": "LTV",
+          "entryStepId": "LTV01"
+        },
+        "condition": "무주택 분기 추가정보 입력 완료",
+        "description": "[통합 시 조정] 구입목적 추가정보(무주택) 완료 → LTV/한도 조회"
+      },
+      {
+        "relationId": "REL_07",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_INFO_BUY",
+          "section": "INFO_BUY",
+          "exitStepId": "INFO_BUY03_DONE"
+        },
+        "to": {
+          "groupId": "RG_LTV",
+          "section": "LTV",
+          "entryStepId": "LTV01"
+        },
+        "condition": "1주택 분기 추가정보 입력 완료",
+        "description": "[통합 시 조정] 구입목적 추가정보(1주택) 완료 → LTV/한도 조회"
+      },
+      {
+        "relationId": "REL_08",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_INFO_REFI",
+          "section": "INFO_REFI",
+          "exitStepId": "INFO_REFI01_04"
+        },
+        "to": {
+          "groupId": "RG_LTV",
+          "section": "LTV",
+          "entryStepId": "LTV01"
+        },
+        "condition": "대환 목적 추가정보 입력 완료",
+        "description": "[통합 시 조정] 갈아타기 추가정보 완료 → LTV/한도 조회"
+      },
+      {
+        "relationId": "REL_09",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_INFO_FUNDS",
+          "section": "INFO_FUNDS",
+          "exitStepId": "INFO_FUNDS01_03"
+        },
+        "to": {
+          "groupId": "RG_LTV",
+          "section": "LTV",
+          "entryStepId": "LTV01"
+        },
+        "condition": "생활안정자금 목적 추가정보 입력 완료",
+        "description": "[통합 시 조정] 생활안정자금 추가정보 완료 → LTV/한도 조회"
+      },
+      {
+        "relationId": "REL_10",
+        "type": "SectionRelation",
+        "source": "adjusted",
+        "from": {
+          "groupId": "RG_INFO_DEPOSIT",
+          "section": "INFO_DEPOSIT",
+          "exitStepId": "INFO_DEPOSIT01_03"
+        },
+        "to": {
+          "groupId": "RG_LTV",
+          "section": "LTV",
+          "entryStepId": "LTV01"
+        },
+        "condition": "임차보증금 반환 목적 추가정보 입력 완료",
+        "description": "[통합 시 조정] 보증금반환 추가정보 완료 → LTV/한도 조회"
+      },
+      {
+        "relationId": "REL_12",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_LTV",
+          "section": "LTV",
+          "exitStepId": "LTV03"
+        },
+        "to": {
+          "groupId": "RG_REQUIRED_CHECK",
+          "section": "REQUIRED_CHECK",
+          "entryStepId": "REQUIRED_CHECK01"
+        },
+        "condition": "금리방식·대출희망일 선택 완료",
+        "description": "LTV 확인 완료 → 금융상품 필수 확인사항 고지"
+      },
+      {
+        "relationId": "REL_13",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_REQUIRED_CHECK",
+          "section": "REQUIRED_CHECK",
+          "exitStepId": "REQUIRED_CHECK01"
+        },
+        "to": {
+          "groupId": "RG_TERMS",
+          "section": "TERMS",
+          "entryStepId": "TERMS01"
+        },
+        "condition": "4개 필수 확인항목 열람·확인 완료",
+        "description": "필수 확인사항 고지 완료 → 약관동의"
+      },
+      {
+        "relationId": "REL_14",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_TERMS",
+          "section": "TERMS",
+          "exitStepId": "TERMS02"
+        },
+        "to": {
+          "groupId": "RG_PHONE_AUTH",
+          "section": "PHONE_AUTH",
+          "entryStepId": "PHONE_AUTH01"
+        },
+        "condition": "필수 약관 전체동의 완료",
+        "description": "약관동의 완료 → 휴대폰 본인확인"
+      },
+      {
+        "relationId": "REL_15",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_PHONE_AUTH",
+          "section": "PHONE_AUTH",
+          "exitStepId": "PHONE_AUTH09_SUCCESS"
+        },
+        "to": {
+          "groupId": "RG_SUITABILITY",
+          "section": "SUITABILITY",
+          "entryStepId": "SUITABILITY01"
+        },
+        "condition": "휴대폰 본인인증 성공",
+        "description": "본인확인 완료 → 적합/적정성 판단"
+      },
+      {
+        "relationId": "REL_16",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_SUITABILITY",
+          "section": "SUITABILITY",
+          "exitStepId": "SUITABILITY03"
+        },
+        "to": {
+          "groupId": "RG_EDD",
+          "section": "EDD",
+          "entryStepId": "EDD01"
+        },
+        "condition": "기존 적합성 정보 재확인 완료",
+        "description": "적합성 판단(재확인 경로) 완료 → 고객확인의무(EDD)"
+      },
+      {
+        "relationId": "REL_17",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_SUITABILITY",
+          "section": "SUITABILITY",
+          "exitStepId": "SUITABILITY04"
+        },
+        "to": {
+          "groupId": "RG_EDD",
+          "section": "EDD",
+          "entryStepId": "EDD01"
+        },
+        "condition": "적합성 진단 8개 항목 신규 입력 완료",
+        "description": "적합성 판단(신규입력 경로) 완료 → 고객확인의무(EDD)"
+      },
+      {
+        "relationId": "REL_18",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_EDD",
+          "section": "EDD",
+          "exitStepId": "EDD07"
+        },
+        "to": {
+          "groupId": "RG_MYDATA",
+          "section": "MYDATA",
+          "entryStepId": "MYDATA01"
+        },
+        "condition": "EDD 위험평가 통과",
+        "description": "고객확인의무 통과 → 공공마이데이터 조회",
+        "figmaVectorId": "113:73613"
+      },
+      {
+        "relationId": "REL_19",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_MYDATA",
+          "section": "MYDATA",
+          "exitStepId": "MYDATA04"
+        },
+        "to": {
+          "groupId": "RG_EASY_AUTH",
+          "section": "EASY_AUTH",
+          "entryStepId": "EASY_AUTH01"
+        },
+        "condition": "마이데이터 조회 완료(성공/재조회 필요 모두 포함)",
+        "description": "마이데이터 조회 종료 → 간편인증",
+        "figmaVectorId": "113:74107"
+      },
+      {
+        "relationId": "REL_20",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_EASY_AUTH",
+          "section": "EASY_AUTH",
+          "exitStepId": "EASY_AUTH05_API"
+        },
+        "to": {
+          "groupId": "RG_SCRAPING",
+          "section": "SCRAPING",
+          "entryStepId": "SCRAPING01"
+        },
+        "condition": "간편인증 성공",
+        "description": "간편인증 완료 → 스크래핑",
+        "figmaVectorId": "113:74332"
+      },
+      {
+        "relationId": "REL_21",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_SCRAPING",
+          "section": "SCRAPING",
+          "exitStepId": "SCRAPING05_API"
+        },
+        "to": {
+          "groupId": "RG_LIMIT_RATE",
+          "section": "LIMIT_RATE",
+          "entryStepId": "LIMIT_RATE01"
+        },
+        "condition": "스크래핑 결과 확인 성공(고객 정보 확인 가능)",
+        "description": "스크래핑 완료 → 한도/금리 확인"
+      },
+      {
+        "relationId": "REL_22",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_LIMIT_RATE",
+          "section": "LIMIT_RATE",
+          "exitStepId": "LIMIT_RATE07"
+        },
+        "to": {
+          "groupId": "RG_JOINT_OWNER",
+          "section": "JOINT_OWNER",
+          "entryStepId": "JOINT_OWNER01"
+        },
+        "condition": "'한도가 부족하신가요?' 배너 선택(배우자 소득 합산)",
+        "description": "한도 부족 시 공동명의(배우자) 확인 재진입"
+      },
+      {
+        "relationId": "REL_23",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_APPLY",
+          "section": "APPLY",
+          "exitStepId": "APPLY02"
+        },
+        "to": {
+          "groupId": "RG_ADDRESS",
+          "section": "ADDRESS",
+          "entryStepId": "ADDRESS01"
+        },
+        "condition": "'담보물건 주소' 필드의 검색 탭",
+        "description": "상담신청서 작성 중 담보물건 주소검색 실행"
+      },
+      {
+        "relationId": "REL_24",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_ADDRESS",
+          "section": "ADDRESS",
+          "exitStepId": "ADDRESS_COMPLETE"
+        },
+        "to": {
+          "groupId": "RG_APPLY",
+          "section": "APPLY",
+          "entryStepId": "APPLY02"
+        },
+        "condition": "담보물건 주소 확정",
+        "description": "주소검색 완료 → 상담신청서로 복귀(주소 필드 채움)"
+      },
+      {
+        "relationId": "REL_25",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_APT_PRICE",
+          "section": "APT_PRICE",
+          "exitStepId": "APT_PRICE_TERM_CONSULT"
+        },
+        "to": {
+          "groupId": "RG_APPLY",
+          "section": "APPLY",
+          "entryStepId": "APPLY01"
+        },
+        "condition": "KB시세 조회 결과 없음 → 상담 신청 선택",
+        "description": "시세조회 실패 시 상담사 콜백 요청으로 이탈"
+      },
+      {
+        "relationId": "REL_26",
+        "type": "SectionRelation",
+        "source": "figma",
+        "from": {
+          "groupId": "RG_JOINT_OWNER",
+          "section": "JOINT_OWNER",
+          "exitStepId": "JOINT_OWNER_TERM_CONSULT"
+        },
+        "to": {
+          "groupId": "RG_APPLY",
+          "section": "APPLY",
+          "entryStepId": "APPLY01"
+        },
+        "condition": "배우자 외(가족/제3자) 공동명의 → 상담하기 선택",
+        "description": "온라인 미지원 공동명의 케이스의 상담사 콜백 요청으로 이탈"
+      }
+    ],
+    "stepRelationFlows": [
+      {
+        "flowId": "FLOW_PURPOSE01",
+        "type": "StepRelationFlow",
+        "withinGroup": "PURPOSE",
+        "from": "PURPOSE01",
+        "branches": [
+          {
+            "option": "아파트 구입하기",
+            "to": "APT_PRICE01",
+            "setsState": "loanPurpose=매매"
+          },
+          {
+            "option": "주택담보대출 갈아타기",
+            "to": "APT_PRICE01",
+            "setsState": "loanPurpose=대환"
+          },
+          {
+            "option": "생활안정자금 받기",
+            "to": "APT_PRICE01",
+            "setsState": "loanPurpose=일반"
+          },
+          {
+            "option": "세입자에게 보증금 돌려주기",
+            "to": "APT_PRICE01",
+            "setsState": "loanPurpose=임차반환"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_APT01",
+        "type": "StepRelationFlow",
+        "withinGroup": "APT_PRICE",
+        "from": "APT_PRICE02_API",
+        "branches": [
+          {
+            "option": "검색 결과 있음",
+            "to": "APT_PRICE04"
+          },
+          {
+            "option": "검색 결과 없음",
+            "to": "APT_PRICE_NORESULT",
+            "isTerminal": false
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_APT02",
+        "type": "StepRelationFlow",
+        "withinGroup": "APT_PRICE",
+        "from": "APT_PRICE_NORESULT",
+        "branches": [
+          {
+            "option": "상담 신청",
+            "to": "APT_PRICE_TERM_CONSULT",
+            "isTerminal": true
+          },
+          {
+            "option": "아니요",
+            "to": "APT_PRICE_TERM_END",
+            "isTerminal": true
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_BUY01",
+        "type": "StepRelationFlow",
+        "withinGroup": "INFO_BUY",
+        "from": "INFO_BUY01",
+        "branches": [
+          {
+            "option": "무주택",
+            "to": "INFO_BUY02_01"
+          },
+          {
+            "option": "1주택",
+            "to": "INFO_BUY03_01"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_JOINT01",
+        "type": "StepRelationFlow",
+        "withinGroup": "JOINT_OWNER",
+        "from": "JOINT_OWNER01",
+        "branches": [
+          {
+            "option": "예(공동명의)",
+            "to": "JOINT_OWNER02"
+          },
+          {
+            "option": "아니요(단독명의)",
+            "to": "JOINT_OWNER_COMPLETE"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_JOINT02",
+        "type": "StepRelationFlow",
+        "withinGroup": "JOINT_OWNER",
+        "from": "JOINT_OWNER02",
+        "branches": [
+          {
+            "option": "배우자",
+            "to": "JOINT_OWNER_COMPLETE"
+          },
+          {
+            "option": "가족",
+            "to": "JOINT_OWNER03"
+          },
+          {
+            "option": "제 3자",
+            "to": "JOINT_OWNER03"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_JOINT03",
+        "type": "StepRelationFlow",
+        "withinGroup": "JOINT_OWNER",
+        "from": "JOINT_OWNER03",
+        "branches": [
+          {
+            "option": "닫기",
+            "to": "JOINT_OWNER02"
+          },
+          {
+            "option": "상담하기",
+            "to": "JOINT_OWNER_TERM_CONSULT",
+            "isTerminal": true
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_REQCHK01",
+        "type": "StepRelationFlow",
+        "withinGroup": "REQUIRED_CHECK",
+        "from": "REQUIRED_CHECK01",
+        "branches": [
+          {
+            "option": "금리 및 변동여부",
+            "to": "REQUIRED_CHECK02_01"
+          },
+          {
+            "option": "중도상환수수료 및 상환금액・이자율・시기",
+            "to": "REQUIRED_CHECK03_01"
+          },
+          {
+            "option": "담보물에 관한 사항 및 금융소비자 부담금액",
+            "to": "REQUIRED_CHECK04_01"
+          },
+          {
+            "option": "고객 권리사항",
+            "to": "REQUIRED_CHECK05_01"
+          },
+          {
+            "option": "확인했어요(4개 항목 모두 확인 시 활성화)",
+            "to": "TERMS01"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_PHONE01",
+        "type": "StepRelationFlow",
+        "withinGroup": "PHONE_AUTH",
+        "from": "PHONE_AUTH03_CARRIER_TYPE_CHECK",
+        "branches": [
+          {
+            "option": "일반 통신사(SKT/KT/LGU+)",
+            "to": "PHONE_AUTH04_TERMS"
+          },
+          {
+            "option": "알뜰폰(MVNO)",
+            "to": "PHONE_AUTH04_TERMS_MVNO"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_PHONE02",
+        "type": "StepRelationFlow",
+        "withinGroup": "PHONE_AUTH",
+        "from": "PHONE_AUTH05_VERIFY_API",
+        "branches": [
+          {
+            "option": "명의 일치(인증 성공)",
+            "to": "PHONE_AUTH06"
+          },
+          {
+            "option": "명의 불일치(인증 실패)",
+            "to": "PHONE_AUTH05_MISMATCH",
+            "isTerminal": true
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_PHONE03",
+        "type": "StepRelationFlow",
+        "withinGroup": "PHONE_AUTH",
+        "from": "PHONE_AUTH08_CHECK_CODE",
+        "branches": [
+          {
+            "option": "인증번호 일치",
+            "to": "PHONE_AUTH09_SUCCESS",
+            "isTerminal": true
+          },
+          {
+            "option": "인증번호 불일치",
+            "to": "PHONE_AUTH08_MISMATCH_CODE"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_SUIT01",
+        "type": "StepRelationFlow",
+        "withinGroup": "SUITABILITY",
+        "from": "SUITABILITY01",
+        "branches": [
+          {
+            "option": "기존 작성 데이터 있음",
+            "to": "SUITABILITY02"
+          },
+          {
+            "option": "기존 작성 데이터 없음",
+            "to": "SUITABILITY04"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_EDD01",
+        "type": "StepRelationFlow",
+        "withinGroup": "EDD",
+        "from": "EDD01",
+        "branches": [
+          {
+            "option": "직장인 / 기타",
+            "to": "EDD03"
+          },
+          {
+            "option": "개인사업자",
+            "to": "EDD04"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_EDD02",
+        "type": "StepRelationFlow",
+        "withinGroup": "EDD",
+        "from": "EDD07",
+        "branches": [
+          {
+            "option": "대출가능(위험평가 통과)",
+            "to": "MYDATA01"
+          },
+          {
+            "option": "대출불가(위험평가대상)",
+            "to": "EDD_TERM",
+            "isTerminal": true
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_EASY01",
+        "type": "StepRelationFlow",
+        "withinGroup": "EASY_AUTH",
+        "from": "EASY_AUTH01",
+        "branches": [
+          {
+            "option": "네이버/카카오/토스/패스 인증서",
+            "to": "EASY_AUTH02_SIMPLE"
+          },
+          {
+            "option": "금융인증서",
+            "to": "EASY_AUTH02_FIN"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_EASY02",
+        "type": "StepRelationFlow",
+        "withinGroup": "EASY_AUTH",
+        "from": "EASY_AUTH05_API",
+        "branches": [
+          {
+            "option": "인증 성공",
+            "to": "SCRAPING01"
+          },
+          {
+            "option": "인증 미완료",
+            "to": "EASY_AUTH05_INCOMPLETE"
+          },
+          {
+            "option": "인증 시간 만료",
+            "to": "EASY_AUTH05_EXPIRED"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_SCRAP01",
+        "type": "StepRelationFlow",
+        "withinGroup": "SCRAPING",
+        "from": "SCRAPING05_API",
+        "branches": [
+          {
+            "option": "고객 정보 확인 성공",
+            "to": "LIMIT_RATE01",
+            "isTerminal": false
+          },
+          {
+            "option": "고객 정보 확인 불가",
+            "to": "SCRAPING05_FAIL",
+            "isTerminal": true
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_LIMIT01",
+        "type": "StepRelationFlow",
+        "withinGroup": "LIMIT_RATE",
+        "from": "LIMIT_RATE01",
+        "branches": [
+          {
+            "option": "공동명의(공동채무자) 있음",
+            "to": "LIMIT_RATE02"
+          },
+          {
+            "option": "공동명의(공동채무자) 없음",
+            "to": "LIMIT_RATE03"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_LIMIT02",
+        "type": "StepRelationFlow",
+        "withinGroup": "LIMIT_RATE",
+        "from": "LIMIT_RATE04",
+        "branches": [
+          {
+            "option": "대출 신청",
+            "to": "LIMIT_RATE05",
+            "isTerminal": true
+          },
+          {
+            "option": "한도가 부족하신가요?(배우자 소득 합산)",
+            "to": "LIMIT_RATE07",
+            "isTerminal": true
+          },
+          {
+            "option": "다시 하기",
+            "to": "LIMIT_RATE03"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_LIMIT03",
+        "type": "StepRelationFlow",
+        "withinGroup": "LIMIT_RATE",
+        "from": "LIMIT_RATE02",
+        "branches": [
+          {
+            "option": "동의 받기",
+            "to": "LIMIT_RATE06",
+            "isTerminal": true
+          },
+          {
+            "option": "다시 하기",
+            "to": "LIMIT_RATE01"
+          }
+        ]
+      },
+      {
+        "flowId": "FLOW_APPLY01",
+        "type": "StepRelationFlow",
+        "withinGroup": "APPLY",
+        "from": "APPLY01",
+        "branches": [
+          {
+            "option": "(시스템) 영업일 09~18시 이내",
+            "to": "APPLY02"
+          },
+          {
+            "option": "(시스템) 영업일 18시 이후/휴일",
+            "to": "APPLY_UNAVAILABLE",
+            "isTerminal": true
+          }
+        ]
+      }
+    ],
+    "terminalMap": {
+      "terminals": [
+        {
+          "stepId": "PURPOSE01_CLOSE",
+          "section": "PURPOSE",
+          "terminalType": "soft_exit",
+          "trigger": "대출목적 선택 화면에서 닫기(X) 아이콘 선택"
+        },
+        {
+          "stepId": "APT_PRICE_TERM_CONSULT",
+          "section": "APT_PRICE",
+          "terminalType": "redirect",
+          "trigger": "KB시세 조회 결과 없음 → 상담 신청 선택"
+        },
+        {
+          "stepId": "APT_PRICE_TERM_END",
+          "section": "APT_PRICE",
+          "terminalType": "soft_exit",
+          "trigger": "KB시세 조회 결과 없음 → 상담 종료 선택"
+        },
+        {
+          "stepId": "JOINT_OWNER_TERM_CONSULT",
+          "section": "JOINT_OWNER",
+          "terminalType": "redirect",
+          "trigger": "배우자 아닌 가족/제3자 공동명의 → 상담하기 선택"
+        },
+        {
+          "stepId": "EDD_TERM",
+          "section": "EDD",
+          "terminalType": "ineligible",
+          "trigger": "EDD 위험평가 결과 대출불가 판정"
+        },
+        {
+          "stepId": "LIMIT_RATE05",
+          "section": "LIMIT_RATE",
+          "terminalType": "application",
+          "trigger": "상품 선택 후 대출 신청 의사 확정(자동화 상담 플로우 정상 완료, 후속 대출신청 프로세스는 미모델링)"
+        },
+        {
+          "stepId": "LIMIT_RATE06",
+          "section": "LIMIT_RATE",
+          "terminalType": "redirect",
+          "trigger": "공동명의 있음 경로 - 공동명의인 동의 절차 필요(미모델링 후속 절차)"
+        },
+        {
+          "stepId": "LIMIT_RATE07",
+          "section": "LIMIT_RATE",
+          "terminalType": "redirect",
+          "trigger": "한도 부족 - 배우자 소득 합산을 위해 공동명의 확인 재진입"
+        },
+        {
+          "stepId": "APPLY_UNAVAILABLE",
+          "section": "APPLY",
+          "terminalType": "soft_exit",
+          "trigger": "상담 신청 가능 시간(영업일 09~18시) 외 접근"
+        },
+        {
+          "stepId": "APPLY04",
+          "section": "APPLY",
+          "terminalType": "application",
+          "trigger": "상담 신청 정보 제출 완료"
+        }
+      ]
+    }
+  },
+  "flow": {
+    "service": {
+      "serviceName": "신한은행 주택담보대출",
+      "intent": "mortgage_loan_consultation",
+      "provider": "신한은행",
+      "note": "담보 아파트 시세조회부터 LTV/한도 산출, 금소법상 필수 고지, 약관동의, 휴대폰 본인확인, 적합성/적정성 판단, 강화된 고객확인(EDD), 공공마이데이터·간편인증·스크래핑을 통한 소득/부채 조회, 최종 한도/금리 확인 및 상담 신청까지 이어지는 비대면 모바일 주택담보대출 상담 에이전트 플로우."
+    },
+    "productInfo": {
+      "loanPurposes": [
+        {
+          "code": "매매",
+          "label": "아파트 구입하기",
+          "note": "KB시세가 있는 아파트 신규 구입 목적. 무주택/1주택 세대에 한해 취급하며, 무주택자는 생애최초·서민실수요자 여부, 1주택자는 기존주택 처분계획·기존 주담대 보유 여부를 확인한다."
+        },
+        {
+          "code": "대환",
+          "label": "주택담보대출 갈아타기",
+          "note": "기존 주택담보대출 대환 목적. 세대보유 주택수, 기존 주담대 보유 여부, 임차인 존재 여부, 대환금액을 확인한다."
+        },
+        {
+          "code": "일반",
+          "label": "생활안정자금 받기",
+          "note": "생활안정자금 목적의 담보대출. 세대보유 주택수, 기존 주담대 보유 여부, 임차인 존재 여부를 확인한다(별도 금액 입력 없음)."
+        },
+        {
+          "code": "임차반환",
+          "label": "세입자에게 보증금 돌려주기",
+          "note": "임차보증금 반환 목적의 담보대출. 세대보유 주택수, 기존 주담대 보유 여부, 반환할 보증금액을 확인한다."
+        }
+      ],
+      "firstTimeBuyerCriteria": "세대구성원 모두 주택을 소유한 사실이 없는 경우",
+      "commonPeopleCriteria": {
+        "label": "서민실수요자 조건(모두 충족)",
+        "conditions": [
+          "부부합산 연소득 9천만원 이하",
+          "주택가격 9억원 이하(투기지역 및 투기과열지구)",
+          "주택가격 8억원 이하(조정대상지역)",
+          "무주택 세대주"
+        ]
+      },
+      "existingHouseDisposalCondition": "1주택자가 기존 주택 처분 예정으로 선택 시, 대출실행일로부터 2년 이내 처분 조건으로 대출 가능",
+      "sampleRateOptions": [
+        {
+          "type": "변동금리",
+          "rate": "최저 5.03%",
+          "note": "매년 1월 1일 금리 변동"
+        },
+        {
+          "type": "3년 고정 후 변동금리",
+          "rate": "최저 4.63%",
+          "note": "3년 고정 이후 매년 1월 1일 금리 변동"
+        },
+        {
+          "type": "5년 고정 후 변동금리",
+          "rate": "최저 4.63%",
+          "note": "5년 고정 이후 매년 1월 1일 금리 변동"
+        },
+        {
+          "note": "신한은행 보험상품 이용 중이면 0.2%p 추가 우대"
+        }
+      ],
+      "guaranteeInsuranceOptions": [
+        {
+          "type": "MCI 가입(보증보험 한도우대1)",
+          "note": "서울보증보험 가입으로 대출한도를 높이는 제도, 고객 부담금 없이 최대 LTV까지 대출 가능"
+        },
+        {
+          "type": "MI 가입(보증보험 한도우대2)",
+          "note": "서울보증보험 가입으로 규정 LTV보다 10%p 더 받을 수 있는 제도, 고객 부담 없음"
+        },
+        {
+          "type": "미가입(보증보험 한도우대 없음)"
+        }
+      ],
+      "prepaymentFee": {
+        "formula": "중도상환대출금액 × 중도상환수수료율 × (대출잔여일수 ÷ 대출기간)",
+        "rateRange": "1.0%~2.0% (고정·혼합금리가 변동금리보다 통상 0.2%p 높음)",
+        "appliesWithin": "최초 대출취급일로부터 3년까지 (만기까지 3개월 미만 남으면 미부과)",
+        "exemptionOptions": [
+          "일반형(대출금액의 30% 또는 50% 면제)",
+          "갱신형(매년 대출금액의 10% 면제, 이월 불가)"
+        ]
+      },
+      "requiredDisclosureItems": [
+        "1. 금리 및 변동여부",
+        "2. 중도상환수수료",
+        "3. 상환금액・이자율・시기",
+        "4. 담보물에 관한 사항",
+        "5. 금융소비자 부담금",
+        "6. 고객 권리사항(청약철회권/위법계약해지권/자료열람요구권/금리인하요구권)"
+      ],
+      "customerRights": {
+        "청약철회권": "계약체결일・계약서류 수령일・대출금 수령일 중 나중 날로부터 14일 이내 철회 가능",
+        "위법계약해지권": "적합성・적정성・설명의무 위반 또는 부당권유 시 위약금 없이 해지 요구 가능(위반 인지일로부터 1년, 계약체결일로부터 5년 이내)",
+        "자료열람요구권": "분쟁조정・소송 등 권리구제 목적으로 보관 자료 열람 요구 가능(요구일로부터 8일 이내)",
+        "금리인하요구권": "신용상태 개선 시 금리인하 요구 가능(요구일로부터 10영업일 이내 결과 안내)"
+      },
+      "sampleCalculationExample": {
+        "note": "Figma 목업 화면에 표시된 과거 예시 시나리오이며 현재 테스트의 활성값으로 사용하지 않는다. 현재 테스트의 KB시세조회 결과는 APT_PRICE05_API 규칙에 따라 강남상가아파트 고정 Mock 결과를 사용하고, LTV 가능금액/비율은 LTV조회 결과와 별도로 관리한다.",
+        "collateralAddress": "경기도 수원시 권선구 권선동 1360 수원아이파크시티 1단지 101동 304호(23평)",
+        "ltvAvailableAmount": "8억 4천만원",
+        "ltvRatio": "70%",
+        "productTiers": [
+          {
+            "name": "보증보험 한도우대1(MCI 가입)",
+            "maxAmount": "1,500만원",
+            "rate": "3.56%"
+          },
+          {
+            "name": "보증보험 한도우대2(MI 가입)",
+            "maxAmount": "3,000만원",
+            "rate": "5.52%"
+          },
+          {
+            "name": "보증보험 한도우대 미가입",
+            "maxAmount": "2,300만원",
+            "rate": "6.79%"
+          }
+        ],
+        "activeForCurrentTest": false
+      },
+      "consultationRequestHours": "영업일 오전 9시 ~ 오후 6시 (그 외 시간에는 상담 신청 불가)"
+    },
+    "sectionStructure": {
+      "sections": [
+        {
+          "sectionName": "PURPOSE",
+          "entryStepId": "PURPOSE01",
+          "stepIds": [
+            "PURPOSE01",
+            "PURPOSE01_CLOSE"
+          ]
+        },
+        {
+          "sectionName": "APT_PRICE",
+          "entryStepId": "APT_PRICE01",
+          "stepIds": [
+            "APT_PRICE01",
+            "APT_PRICE02_API",
+            "APT_PRICE04",
+            "APT_PRICE04_DONG",
+            "APT_PRICE04_HO",
+            "APT_PRICE05_API",
+            "APT_PRICE_NORESULT",
+            "APT_PRICE_TERM_CONSULT",
+            "APT_PRICE_TERM_END"
+          ]
+        },
+        {
+          "sectionName": "INFO_BUY",
+          "entryStepId": "INFO_BUY01",
+          "stepIds": [
+            "INFO_BUY01",
+            "INFO_BUY02_01",
+            "INFO_BUY02_01_HELP",
+            "INFO_BUY02_02",
+            "INFO_BUY02_DONE",
+            "INFO_BUY02_BT01",
+            "INFO_BUY03_01",
+            "INFO_BUY03_01_HELP",
+            "INFO_BUY03_02",
+            "INFO_BUY03_DONE"
+          ]
+        },
+        {
+          "sectionName": "INFO_REFI",
+          "entryStepId": "INFO_REFI01",
+          "stepIds": [
+            "INFO_REFI01",
+            "INFO_REFI01_02",
+            "INFO_REFI01_03",
+            "INFO_REFI01_04"
+          ]
+        },
+        {
+          "sectionName": "INFO_FUNDS",
+          "entryStepId": "INFO_FUNDS01",
+          "stepIds": [
+            "INFO_FUNDS01",
+            "INFO_FUNDS01_02",
+            "INFO_FUNDS01_03"
+          ]
+        },
+        {
+          "sectionName": "INFO_DEPOSIT",
+          "entryStepId": "INFO_DEPOSIT01",
+          "stepIds": [
+            "INFO_DEPOSIT01",
+            "INFO_DEPOSIT01_02",
+            "INFO_DEPOSIT01_03"
+          ]
+        },
+        {
+          "sectionName": "JOINT_OWNER",
+          "entryStepId": "JOINT_OWNER01",
+          "stepIds": [
+            "JOINT_OWNER01",
+            "JOINT_OWNER02",
+            "JOINT_OWNER03",
+            "JOINT_OWNER_TERM_CONSULT",
+            "JOINT_OWNER_COMPLETE"
+          ]
+        },
+        {
+          "sectionName": "LTV",
+          "entryStepId": "LTV01",
+          "stepIds": [
+            "LTV01",
+            "LTV02",
+            "LTV03"
+          ]
+        },
+        {
+          "sectionName": "REQUIRED_CHECK",
+          "entryStepId": "REQUIRED_CHECK01",
+          "stepIds": [
+            "REQUIRED_CHECK01",
+            "REQUIRED_CHECK02_01",
+            "REQUIRED_CHECK03_01",
+            "REQUIRED_CHECK04_01",
+            "REQUIRED_CHECK05_01"
+          ]
+        },
+        {
+          "sectionName": "TERMS",
+          "entryStepId": "TERMS01",
+          "stepIds": [
+            "TERMS01",
+            "TERMS02"
+          ]
+        },
+        {
+          "sectionName": "PHONE_AUTH",
+          "entryStepId": "PHONE_AUTH01",
+          "stepIds": [
+            "PHONE_AUTH01",
+            "PHONE_AUTH01_CARRIER",
+            "PHONE_AUTH02",
+            "PHONE_AUTH03_CARRIER_TYPE_CHECK",
+            "PHONE_AUTH04_TERMS",
+            "PHONE_AUTH04_TERMS_MVNO",
+            "PHONE_AUTH05_VERIFY_API",
+            "PHONE_AUTH05_MISMATCH",
+            "PHONE_AUTH06",
+            "PHONE_AUTH06_RESEND_CHECK",
+            "PHONE_AUTH06_WAIT",
+            "PHONE_AUTH07_CHECK_EXPIRY",
+            "PHONE_AUTH07_EXPIRED",
+            "PHONE_AUTH08_CHECK_CODE",
+            "PHONE_AUTH08_MISMATCH_CODE",
+            "PHONE_AUTH09_SUCCESS"
+          ]
+        },
+        {
+          "sectionName": "SUITABILITY",
+          "entryStepId": "SUITABILITY01",
+          "stepIds": [
+            "SUITABILITY01",
+            "SUITABILITY02",
+            "SUITABILITY03",
+            "SUITABILITY04",
+            "SUITABILITY04_01",
+            "SUITABILITY04_02",
+            "SUITABILITY04_02_01",
+            "SUITABILITY04_03",
+            "SUITABILITY04_04",
+            "SUITABILITY04_05",
+            "SUITABILITY04_06",
+            "SUITABILITY04_07",
+            "SUITABILITY04_07_01"
+          ]
+        },
+        {
+          "sectionName": "EDD",
+          "entryStepId": "EDD01",
+          "stepIds": [
+            "EDD01",
+            "EDD03",
+            "EDD04",
+            "EDD05",
+            "EDD05_ERR",
+            "EDD06",
+            "EDD07",
+            "EDD_TERM"
+          ]
+        },
+        {
+          "sectionName": "MYDATA",
+          "entryStepId": "MYDATA01",
+          "stepIds": [
+            "MYDATA01",
+            "MYDATA02",
+            "MYDATA03",
+            "MYDATA04"
+          ]
+        },
+        {
+          "sectionName": "EASY_AUTH",
+          "entryStepId": "EASY_AUTH01",
+          "stepIds": [
+            "EASY_AUTH01",
+            "EASY_AUTH02_SIMPLE",
+            "EASY_AUTH02_FIN",
+            "EASY_AUTH03_API",
+            "EASY_AUTH03_FAIL",
+            "EASY_AUTH04",
+            "EASY_AUTH05_API",
+            "EASY_AUTH05_INCOMPLETE",
+            "EASY_AUTH05_EXPIRED"
+          ]
+        },
+        {
+          "sectionName": "SCRAPING",
+          "entryStepId": "SCRAPING01",
+          "stepIds": [
+            "SCRAPING01",
+            "SCRAPING02",
+            "SCRAPING03",
+            "SCRAPING04",
+            "SCRAPING05_API",
+            "SCRAPING05_FAIL"
+          ]
+        },
+        {
+          "sectionName": "LIMIT_RATE",
+          "entryStepId": "LIMIT_RATE01",
+          "stepIds": [
+            "LIMIT_RATE01",
+            "LIMIT_RATE02",
+            "LIMIT_RATE03",
+            "LIMIT_RATE04",
+            "LIMIT_RATE05",
+            "LIMIT_RATE06",
+            "LIMIT_RATE07"
+          ]
+        },
+        {
+          "sectionName": "APPLY",
+          "entryStepId": "APPLY01",
+          "stepIds": [
+            "APPLY01",
+            "APPLY_UNAVAILABLE",
+            "APPLY02",
+            "APPLY_TIME",
+            "APPLY_TERMS",
+            "APPLY03",
+            "APPLY04"
+          ]
+        },
+        {
+          "sectionName": "ADDRESS",
+          "entryStepId": "ADDRESS01",
+          "stepIds": [
+            "ADDRESS01",
+            "ADDRESS02_API",
+            "ADDRESS03",
+            "ADDRESS04",
+            "ADDRESS_COMPLETE",
+            "ADDRESS_NORESULT"
+          ]
+        }
+      ]
+    },
+    "steps": [
+      {
+        "stepId": "PURPOSE01",
+        "section": "PURPOSE",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "98:200478",
+        "botMessage": "먼저 어떤 목적으로 주택담보대출을 알아보고 계신지 확인할게요.\n\n아래에서 가장 가까운 대출목적을 하나 선택해 주세요.\n\n※ 이번 상담은 KB시세가 있는 아파트만 대출 가능 여부를 확인할 수 있어요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "아파트 구입하기",
+              "nextStepId": "APT_PRICE01",
+              "setsState": {
+                "loanPurpose": "매매"
+              }
+            },
+            {
+              "label": "주택담보대출 갈아타기",
+              "nextStepId": "APT_PRICE01",
+              "setsState": {
+                "loanPurpose": "대환"
+              }
+            },
+            {
+              "label": "생활안정자금 받기",
+              "nextStepId": "APT_PRICE01",
+              "setsState": {
+                "loanPurpose": "일반"
+              }
+            },
+            {
+              "label": "세입자에게 보증금 돌려주기",
+              "nextStepId": "APT_PRICE01",
+              "setsState": {
+                "loanPurpose": "임차반환"
+              }
+            }
+          ]
+        },
+        "notes": "한 번의 한도조회에서는 하나의 대출목적만 선택 가능. 자연어 발화가 복수 목적으로 해석되면 재질문(임의 선택 금지). 목적 변경 시 종속 입력값 재확인/초기화 필요. 4개 옵션은 우측 상단 X(닫기) 아이콘으로 언제든 이탈 가능(PURPOSE01_CLOSE). [통합 시 조정] 선택 즉시 담보 아파트 식별/시세조회(APT_PRICE)로 진입하며, 선택한 목적은 loanPurpose 상태값으로 저장되어 공동명의 여부 확인(JOINT_OWNER) 완료 시점에 목적별 추가정보 섹션으로 분기하는 데 사용됨."
+      },
+      {
+        "stepId": "PURPOSE01_CLOSE",
+        "section": "PURPOSE",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "soft_exit",
+        "figmaNodeId": "98:200478",
+        "botMessage": "대출목적 선택은 여기서 마칠게요. 나중에 다시 필요하실 때 언제든 상담을 시작해 주세요."
+      },
+      {
+        "stepId": "APT_PRICE01",
+        "section": "APT_PRICE",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "109:203641",
+        "botMessage": "좋아요. 이제 담보로 제공하실 아파트의 시세를 확인해볼게요.\n\nKB시세가 있는 아파트만 검색할 수 있으니, 아파트명과 함께 위치한 지역인 동·읍·면을 입력해 주세요.\n\n예시\n- 여의도동 화랑\n- 당산동 한양",
+        "userAction": {
+          "type": "input",
+          "inputType": "text",
+          "placeholder": "지역(동, 읍, 면) 또는 아파트명 검색",
+          "tabs": [
+            "이름으로 검색",
+            "지역으로 찾기"
+          ]
+        },
+        "notes": "이름으로 검색/지역으로 찾기 탭 구분. 이 단계의 주소는 시세조회 전용 상태값으로, 이후 상담신청 담보물건 주소(ADDRESS 섹션)와는 별도로 관리됨. [통합 시 조정] 대화 중 이미 구체적인 주소(동/건물명/동호수)가 언급되어 apt_search_address 슬롯이 채워져 있으면(app/flow_engine.py _capture_apt_search_address), 이 스텝을 다시 묻지 않고 자동 통과(autoAdvanceIfKnown+autoAdvanceRequiresSlot)하여 바로 다음 단계로 진행함. 테스트 모드(_meta.testMode.kbPriceLookup.callRealApi=false)에서는 아파트명+동/읍/면 입력 즉시 nextStepId(APT_PRICE05_API)로 직행하여 고정 Mock 결과를 출력한다. 검색결과선택(APT_PRICE02_API)·평형(APT_PRICE04)·동(APT_PRICE04_DONG)·호(APT_PRICE04_HO) 단계는 실제 서비스 전환(callRealApi=true) 시에만 사용하는 legacy 경로이며, nextStepId가 더 이상 그 경로를 가리키지 않으므로 테스트 모드에서는 도달하지 않는다. (2026-08-12: app/flow_engine.py._resolve_next_step이 이 outer type=question + userAction.type=input 자유 텍스트 스텝의 nextStepId를 아예 못 읽던 코드 버그를 먼저 수정했고, 그 위에서 이 nextStepId 값 자체를 APT_PRICE05_API로 바꿔 '즉시 결과' 요건을 만족시켰다.)",
+        "autoAdvanceIfKnown": true,
+        "autoAdvanceRequiresSlot": "apt_search_address",
+        "autoAdvanceSuppressMessage": true,
+        "testMock": {
+          "enabled": true,
+          "callRealApi": false,
+          "note": "nextStepId 자체가 APT_PRICE05_API를 가리키므로, 사용자가 실제로 무엇을 입력했는지와 무관하게 그 스텝의 고정 Mock 결과가 출력된다."
+        },
+        "nextStepId": "APT_PRICE05_API"
+      },
+      {
+        "stepId": "APT_PRICE02_API",
+        "section": "APT_PRICE",
+        "type": "api",
+        "cardColor": "white",
+        "figmaNodeId": "109:203641",
+        "botMessage": "입력하신 조건으로 찾아보니 아파트가 3건 검색됐어요.\n\n주소와 아파트명을 확인하신 뒤, 시세를 조회할 아파트를 직접 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "dynamic": true,
+          "options": [
+            {
+              "label": "여의도한강타운 아파트 (서울 영등포구 여의도동 24)",
+              "nextStepId": "APT_PRICE04"
+            },
+            {
+              "label": "여의도센트럴파크 아파트 (서울 영등포구 여의도동 15)",
+              "nextStepId": "APT_PRICE04"
+            },
+            {
+              "label": "여의도리버뷰 아파트 (서울 영등포구 여의도동 10)",
+              "nextStepId": "APT_PRICE04"
+            }
+          ]
+        },
+        "branches": [
+          {
+            "condition": "검색 결과 있음",
+            "nextStepId": "APT_PRICE04"
+          },
+          {
+            "condition": "검색 결과 없음",
+            "nextStepId": "APT_PRICE_NORESULT"
+          }
+        ],
+        "notes": "[테스트 모드에서는 미사용] APT_PRICE01의 nextStepId가 APT_PRICE05_API를 직접 가리키므로 이 단계는 테스트 모드에서 도달하지 않는다. 실제 서비스 전환(callRealApi=true) 시에만 사용하는 legacy 경로: 실제 KB시세 아파트검색 API를 호출하지 않는다. 화면에 정의된 테스트용 검색 결과를 사용하며 검색 결과가 여러 개인 경우 고객이 직접 하나를 선택한다. 사용자가 선택하지 않은 아파트를 임의 확정하지 않는다. 단, 이후 APT_PRICE05_API의 KB시세조회 결과는 이 화면에서 무엇을 선택했는지와 무관하게 _meta.testMode.kbPriceLookup.fixedResult 고정 결과를 항상 사용한다.",
+        "testMock": {
+          "enabled": true,
+          "callRealApi": false,
+          "result": "고정된 테스트용 아파트 검색 선택지를 사용한다.",
+          "note": "사용자가 선택하지 않은 아파트를 모델이 임의 선택하지 않는다."
+        }
+      },
+      {
+        "stepId": "APT_PRICE04",
+        "section": "APT_PRICE",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "109:203641",
+        "botMessage": "아파트를 선택하셨군요. 정확한 시세 조회를 위해 해당 아파트의 평형을 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "dynamic": true,
+          "options": [
+            {
+              "label": "59A타입 (전용면적 59.9㎡, 25평형)",
+              "nextStepId": "APT_PRICE04_DONG"
+            },
+            {
+              "label": "84B타입 (전용면적 84.5㎡, 34평형)",
+              "nextStepId": "APT_PRICE04_DONG"
+            },
+            {
+              "label": "114A타입 (전용면적 114.8㎡, 46평형)",
+              "nextStepId": "APT_PRICE04_DONG"
+            }
+          ]
+        },
+        "notes": "[테스트 모드에서는 미사용] APT_PRICE01에서 APT_PRICE05_API로 직행하므로 테스트 모드에서 도달하지 않는다. 실제 서비스 전환 시에만 사용하는 legacy 경로. 정책: 평형/동/호를 순차적으로 확인(평형 선택 → 동 선택 → 호 선택). 아파트를 변경하면 기존 평형·동·호·시세 결과는 초기화. options는 실제 API 응답 예시(mock)."
+      },
+      {
+        "stepId": "APT_PRICE04_DONG",
+        "section": "APT_PRICE",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "109:203641",
+        "botMessage": "평형을 확인했어요. 이어서 담보로 제공하실 세대의 동을 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "dynamic": true,
+          "options": [
+            {
+              "label": "101동",
+              "nextStepId": "APT_PRICE04_HO"
+            },
+            {
+              "label": "102동",
+              "nextStepId": "APT_PRICE04_HO"
+            },
+            {
+              "label": "103동",
+              "nextStepId": "APT_PRICE04_HO"
+            }
+          ]
+        },
+        "notes": "[테스트 모드에서는 미사용] APT_PRICE01에서 APT_PRICE05_API로 직행하므로 테스트 모드에서 도달하지 않는다. 실제 서비스 전환 시에만 사용하는 legacy 경로. 정책: 평형/동/호 순차 확인의 두 번째 단계. options는 선택하신 평형 기준 동 목록 예시(mock)."
+      },
+      {
+        "stepId": "APT_PRICE04_HO",
+        "section": "APT_PRICE",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "109:203641",
+        "botMessage": "이제 마지막으로 호수를 선택해 주세요. 선택하신 평형·동·호를 기준으로 KB시세를 조회할게요.",
+        "userAction": {
+          "type": "select",
+          "dynamic": true,
+          "options": [
+            {
+              "label": "501호",
+              "nextStepId": "APT_PRICE05_API"
+            },
+            {
+              "label": "1204호",
+              "nextStepId": "APT_PRICE05_API"
+            },
+            {
+              "label": "1801호",
+              "nextStepId": "APT_PRICE05_API"
+            }
+          ]
+        },
+        "notes": "[테스트 모드에서는 미사용] APT_PRICE01에서 APT_PRICE05_API로 직행하므로 테스트 모드에서 도달하지 않는다. 실제 서비스 전환 시에만 사용하는 legacy 경로. 정책: 평형/동/호 순차 확인의 마지막 단계. options는 선택하신 동 기준 호 목록 예시(mock). 호 선택이 완료되면 바로 KB시세조회 결과로 진행."
+      },
+      {
+        "stepId": "APT_PRICE05_API",
+        "section": "APT_PRICE",
+        "type": "api_result",
+        "cardColor": "white",
+        "figmaNodeId": "109:283017",
+        "botMessage": "테스트용 KB시세 조회가 완료됐어요.\n\nKB시세조회 결과\n\n강남상가아파트, 주상복합 94세대 (53년차), 39.01~159.41m², 투기지역용적률 387.2311%, 건폐율 59.2333%, 강남구 압구정로2길 46\n\n시세 : 계약일 2026.01.26 월세, 공급/전용면적 65B/65m², 동/층 3층, 갱신 5,000만/80만원\n\n확인된 시세 정보를 기준으로 다음 상담을 이어가겠습니다.",
+        "notes": "테스트 정책: 실제 KB시세 API를 호출하지 않는다. KB시세조회/시세조회/주택 시세 확인이 필요한 경우, 사용자가 '강남상가아파트'를 입력한 경우, 시세조회 결과를 출력해야 하는 경우 모두 위 고정 Mock 결과를 항상 전체 출력한다. 테스트 모드에서는 APT_PRICE01(아파트명+동/읍/면 입력)의 nextStepId가 이 단계를 직접 가리켜 바로 도달하며, APT_PRICE02_API~APT_PRICE04_HO(검색결과선택/평형/동/호)는 거치지 않는다(해당 단계들은 실제 서비스 전환 시에만 사용하는 legacy 경로). 사용자가 실제로 무엇을 검색·입력했는지와 무관하게 동일한 결과를 사용하며, 다른 내용을 임의로 만들어내지 않는다. 이 고정 결과는 전세대출 Domain으로 승계하거나 혼용하지 않는다. 완료 후 JOINT_OWNER01로 이동한다.",
+        "userAction": {
+          "type": "confirm",
+          "label": "다음"
+        },
+        "nextStepId": "JOINT_OWNER01",
+        "testMock": {
+          "enabled": true,
+          "callRealApi": false,
+          "result": "고정 Mock 시세조회 결과를 사용한다.",
+          "fixedResult": {
+            "propertyLabel": "강남상가아파트, 주상복합 94세대 (53년차), 39.01~159.41m², 투기지역용적률 387.2311%, 건폐율 59.2333%, 강남구 압구정로2길 46",
+            "priceInfo": "계약일 2026.01.26 월세, 공급/전용면적 65B/65m², 동/층 3층, 갱신 5,000만/80만원"
+          },
+          "note": "사용자가 이전 단계(APT_PRICE02_API~APT_PRICE04_HO)에서 실제로 무엇을 검색·선택했는지와 무관하게 항상 위 고정 결과를 전체 출력한다."
+        }
+      },
+      {
+        "stepId": "APT_PRICE_NORESULT",
+        "section": "APT_PRICE",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "110:283761",
+        "botMessage": "아쉽지만 입력하신 조건에 맞는 아파트를 찾지 못했어요.\n\n온라인 시세조회 대신 상담 신청을 통해 계속 확인해보시겠어요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "상담 신청",
+              "nextStepId": "APT_PRICE_TERM_CONSULT"
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "APT_PRICE_TERM_END"
+            }
+          ]
+        },
+        "notes": "정책: KB시세 조회가 되지 않으면 진행 불가 및 상담신청 안내 제시, 임의의 시세나 유사 아파트 가격 적용 금지. 다이아몬드 노드 '상담 신청?'(Figma 플로우 요약 노드) 기반. '아니요' 레이블만 Figma에 명시되어 있고 반대 옵션 라벨은 추정."
+      },
+      {
+        "stepId": "APT_PRICE_TERM_CONSULT",
+        "section": "APT_PRICE",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "redirect",
+        "figmaNodeId": "110:283761",
+        "botMessage": "상담신청 화면으로 안내해드릴게요. 신청해주시면 담당자가 유선으로 연락드려 아파트 시세 확인을 도와드립니다."
+      },
+      {
+        "stepId": "APT_PRICE_TERM_END",
+        "section": "APT_PRICE",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "soft_exit",
+        "figmaNodeId": "110:283781",
+        "botMessage": "이번 상담은 여기서 종료할게요. 아파트 시세가 확인되지 않아 현재 온라인 대출 진행은 제한됩니다."
+      },
+      {
+        "stepId": "INFO_BUY01",
+        "section": "INFO_BUY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "아파트 구입을 위한 대출로 확인했어요.\n\n정확한 한도와 금리를 산출하려면 몇 가지 정보를 더 확인해야 합니다. 먼저 세대 기준으로 현재 보유하고 계신 주택 수를 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "무주택",
+              "nextStepId": "INFO_BUY02_01"
+            },
+            {
+              "label": "1주택",
+              "nextStepId": "INFO_BUY03_01"
+            }
+          ]
+        },
+        "figmaNodeId": "112:61567"
+      },
+      {
+        "stepId": "INFO_BUY02_01",
+        "section": "INFO_BUY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "생애최초 주택 구입자에 해당하시는지 확인할게요.\n\n세대구성원 모두가 지금까지 주택을 소유한 사실이 없는 경우에만 ‘예’를 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_BUY02_02"
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_BUY02_02"
+            }
+          ],
+          "helpStepId": "INFO_BUY02_01_HELP"
+        },
+        "figmaNodeId": "112:61554"
+      },
+      {
+        "stepId": "INFO_BUY02_01_HELP",
+        "section": "INFO_BUY",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "생애최초 주택 구입자는 세대구성원 모두가 과거를 포함해 주택을 소유한 사실이 없는 경우를 말합니다.\n\n이 조건에 해당하는 경우에만 ‘예’를 선택해 주세요.",
+        "userAction": {
+          "type": "dismiss",
+          "options": [
+            {
+              "label": "닫기",
+              "nextStepId": "INFO_BUY02_01"
+            }
+          ]
+        },
+        "figmaNodeId": "112:61294"
+      },
+      {
+        "stepId": "INFO_BUY02_02",
+        "section": "INFO_BUY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "다음으로 서민실수요자 해당 여부를 확인할게요.\n\n아래 조건을 모두 충족하는 경우에만 ‘예’를 선택해 주세요.\n\n- 부부합산 연소득 9천만원 이하\n- 주택가격 9억원 이하: 투기지역 및 투기과열지구\n- 주택가격 8억원 이하: 조정대상지역\n- 무주택 세대주",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_BUY02_DONE"
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_BUY02_DONE"
+            }
+          ],
+          "helpStepId": "INFO_BUY02_BT01"
+        },
+        "notes": "[통합 시 조정] 서민실수요자 조건을 별도 도움말(INFO_BUY02_BT01)로만 안내하지 않고 이 스텝의 botMessage에도 직접 포함시켜, QA 질의 없이도 조건을 바로 확인할 수 있도록 함.",
+        "figmaNodeId": "112:61554"
+      },
+      {
+        "stepId": "INFO_BUY02_DONE",
+        "section": "INFO_BUY",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "확인해주신 내용을 모두 반영했어요.\n\n무주택 여부, 생애최초 주택 구입 여부, 서민실수요자 해당 여부를 기준으로 한도와 금리를 계산하겠습니다. 다음 단계로 진행할까요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "다음",
+              "nextStepId": "LTV01"
+            }
+          ]
+        },
+        "figmaNodeId": "112:61274"
+      },
+      {
+        "stepId": "INFO_BUY02_BT01",
+        "section": "INFO_BUY",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "서민실수요자는 아래 4가지 조건을 모두 충족해야 합니다.\n\n- 부부합산 연소득 9천만원 이하\n- 주택가격 9억원 이하: 투기지역 및 투기과열지구\n- 주택가격 8억원 이하: 조정대상지역\n- 무주택 세대주",
+        "userAction": {
+          "type": "confirm",
+          "options": [
+            {
+              "label": "확인",
+              "nextStepId": "INFO_BUY02_02"
+            }
+          ]
+        },
+        "figmaNodeId": "112:61270"
+      },
+      {
+        "stepId": "INFO_BUY03_01",
+        "section": "INFO_BUY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "현재 보유하고 계신 주택을 처분할 계획이 있으신가요?\n\n실제 계획에 맞게 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_BUY03_02"
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_BUY03_02"
+            }
+          ],
+          "helpStepId": "INFO_BUY03_01_HELP"
+        },
+        "figmaNodeId": "112:62289"
+      },
+      {
+        "stepId": "INFO_BUY03_01_HELP",
+        "section": "INFO_BUY",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "1주택자는 기존 주택을 대출실행일로부터 2년 이내에 처분하는 조건으로 대출이 가능합니다.",
+        "userAction": {
+          "type": "dismiss",
+          "options": [
+            {
+              "label": "닫기",
+              "nextStepId": "INFO_BUY03_01"
+            }
+          ]
+        },
+        "figmaNodeId": "112:62282"
+      },
+      {
+        "stepId": "INFO_BUY03_02",
+        "section": "INFO_BUY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "추가로 현재 이용 중인 주택담보대출이 있는지 확인할게요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_BUY03_DONE"
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_BUY03_DONE"
+            }
+          ]
+        },
+        "figmaNodeId": "112:62289"
+      },
+      {
+        "stepId": "INFO_BUY03_DONE",
+        "section": "INFO_BUY",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "필요한 정보를 모두 확인했어요.\n\n1주택 여부, 기존 주택 처분 계획, 현재 주택담보대출 보유 여부를 반영해 한도와 금리를 계산하겠습니다. 다음 단계로 진행할까요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "다음",
+              "nextStepId": "LTV01"
+            }
+          ]
+        },
+        "figmaNodeId": "112:62262"
+      },
+      {
+        "stepId": "INFO_REFI01",
+        "section": "INFO_REFI",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "112:63226",
+        "botMessage": "기존 주택담보대출을 갈아타는 대환 목적으로 확인했어요.\n\n정확한 한도와 금리를 산출하기 위해 아래 정보를 차례로 확인하겠습니다.\n\n- 세대보유 주택수\n- 주택담보대출 보유 여부\n- 임차인·세입자 존재 여부\n- 대환금액\n\n먼저 세대가 보유한 주택 수를 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "1주택",
+              "nextStepId": "INFO_REFI01_02",
+              "setsState": {
+                "household_house_count": "1주택"
+              }
+            },
+            {
+              "label": "2주택 이상",
+              "nextStepId": "INFO_REFI01_02",
+              "setsState": {
+                "household_house_count": "2주택 이상"
+              }
+            }
+          ]
+        },
+        "notes": "[통합 시 조정] 하나의 폼(form)에서 4개 항목을 한 번에 받던 것을, 항목별로 한 스텝씩 순차 입력받도록 분리(INFO_REFI01_02~04). 모든 항목 입력이 확인된 뒤에만 LTV01로 진행."
+      },
+      {
+        "stepId": "INFO_REFI01_02",
+        "section": "INFO_REFI",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "112:63226",
+        "botMessage": "현재 주택담보대출을 보유하고 계신가요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_REFI01_03",
+              "setsState": {
+                "existing_mortgage_yn": true
+              }
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_REFI01_03",
+              "setsState": {
+                "existing_mortgage_yn": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "INFO_REFI01_03",
+        "section": "INFO_REFI",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "112:63226",
+        "botMessage": "담보주택에 현재 거주 중인 임차인·세입자가 있나요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_REFI01_04",
+              "setsState": {
+                "tenant_exists_yn": true
+              }
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_REFI01_04",
+              "setsState": {
+                "tenant_exists_yn": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "INFO_REFI01_04",
+        "section": "INFO_REFI",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "112:63226",
+        "botMessage": "마지막으로 갈아타실 대환금액을 입력해 주세요.\n\n금액은 만원 단위이며, 숫자만 입력하시면 됩니다.",
+        "userAction": {
+          "type": "input",
+          "inputType": "number",
+          "label": "대환금액",
+          "placeholder": "숫자만 입력",
+          "capturesSlot": "refi_amount"
+        },
+        "nextStepId": "LTV01"
+      },
+      {
+        "stepId": "INFO_FUNDS01",
+        "section": "INFO_FUNDS",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:63681",
+        "botMessage": "생활안정자금을 위한 대출로 확인했어요.\n\n한도와 금리를 산출하기 위해 아래 정보를 차례로 확인하겠습니다.\n\n- 세대보유 주택수\n- 주택담보대출 보유 여부\n- 임차인·세입자 존재 여부\n\n먼저 세대가 보유한 주택 수를 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "1주택",
+              "nextStepId": "INFO_FUNDS01_02",
+              "setsState": {
+                "household_house_count": "1주택"
+              }
+            },
+            {
+              "label": "2주택 이상",
+              "nextStepId": "INFO_FUNDS01_02",
+              "setsState": {
+                "household_house_count": "2주택 이상"
+              }
+            }
+          ]
+        },
+        "notes": "[통합 시 조정] 하나의 폼(form)에서 3개 항목을 한 번에 받던 것을, 항목별로 한 스텝씩 순차 입력받도록 분리(INFO_FUNDS01_02~03). 모든 항목 입력이 확인된 뒤에만 LTV01로 진행."
+      },
+      {
+        "stepId": "INFO_FUNDS01_02",
+        "section": "INFO_FUNDS",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "113:63681",
+        "botMessage": "현재 주택담보대출을 보유하고 계신가요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_FUNDS01_03",
+              "setsState": {
+                "existing_mortgage_yn": true
+              }
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_FUNDS01_03",
+              "setsState": {
+                "existing_mortgage_yn": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "INFO_FUNDS01_03",
+        "section": "INFO_FUNDS",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "113:63681",
+        "botMessage": "담보주택에 현재 거주 중인 임차인·세입자가 있나요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "LTV01",
+              "setsState": {
+                "tenant_exists_yn": true
+              }
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "LTV01",
+              "setsState": {
+                "tenant_exists_yn": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "INFO_DEPOSIT01",
+        "section": "INFO_DEPOSIT",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:64076",
+        "botMessage": "세입자에게 임차보증금을 반환하기 위한 대출로 확인했어요.\n\n한도와 금리를 산출하기 위해 아래 정보를 차례로 확인하겠습니다.\n\n- 세대보유 주택수\n- 주택담보대출 보유 여부\n- 반환할 보증금액\n\n먼저 세대가 보유한 주택 수를 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "1주택",
+              "nextStepId": "INFO_DEPOSIT01_02",
+              "setsState": {
+                "household_house_count": "1주택"
+              }
+            },
+            {
+              "label": "2주택 이상",
+              "nextStepId": "INFO_DEPOSIT01_02",
+              "setsState": {
+                "household_house_count": "2주택 이상"
+              }
+            }
+          ]
+        },
+        "notes": "[통합 시 조정] 하나의 폼(form)에서 3개 항목을 한 번에 받던 것을, 항목별로 한 스텝씩 순차 입력받도록 분리(INFO_DEPOSIT01_02~03). 모든 항목 입력이 확인된 뒤에만 LTV01로 진행."
+      },
+      {
+        "stepId": "INFO_DEPOSIT01_02",
+        "section": "INFO_DEPOSIT",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "113:64076",
+        "botMessage": "현재 주택담보대출을 보유하고 계신가요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "INFO_DEPOSIT01_03",
+              "setsState": {
+                "existing_mortgage_yn": true
+              }
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "INFO_DEPOSIT01_03",
+              "setsState": {
+                "existing_mortgage_yn": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "INFO_DEPOSIT01_03",
+        "section": "INFO_DEPOSIT",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:64076",
+        "botMessage": "세입자에게 반환하실 보증금액을 입력해 주세요.\n\n금액은 만원 단위이며, 숫자만 입력하시면 됩니다.",
+        "userAction": {
+          "type": "input",
+          "inputType": "number",
+          "label": "보증금액",
+          "placeholder": "숫자만 입력",
+          "capturesSlot": "deposit_return_amount"
+        },
+        "nextStepId": "LTV01"
+      },
+      {
+        "stepId": "JOINT_OWNER01",
+        "section": "JOINT_OWNER",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "109:282806",
+        "botMessage": "이제 대출받으실 주택의 명의 형태를 확인할게요.\n\n해당 주택이 다른 분과의 공동명의인가요?",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "예",
+              "nextStepId": "JOINT_OWNER02"
+            },
+            {
+              "label": "아니요",
+              "nextStepId": "JOINT_OWNER_COMPLETE"
+            }
+          ]
+        },
+        "notes": "정책: 담보주택이 단독명의인지 공동명의인지 반드시 확인. '다음' 버튼은 선택 전까지 비활성 상태로 표시됨."
+      },
+      {
+        "stepId": "JOINT_OWNER02",
+        "section": "JOINT_OWNER",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "109:282873",
+        "botMessage": "공동명의로 확인했어요.\n\n공동명의인이 고객님과 어떤 관계인지 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "배우자",
+              "nextStepId": "JOINT_OWNER_COMPLETE"
+            },
+            {
+              "label": "가족",
+              "nextStepId": "JOINT_OWNER03"
+            },
+            {
+              "label": "제 3자",
+              "nextStepId": "JOINT_OWNER03"
+            }
+          ]
+        },
+        "notes": "정책: 공동명의로 확인되면 공동명의인 동의 필요 상태를 저장. 공동명의인 이름/휴대전화번호는 이후 별도의 동의 요청 단계에서 입력받음(본 섹션 범위 밖)."
+      },
+      {
+        "stepId": "JOINT_OWNER03",
+        "section": "JOINT_OWNER",
+        "type": "info",
+        "cardColor": "white",
+        "figmaNodeId": "109:282960",
+        "botMessage": "공동명의 신청 가능 범위를 안내드릴게요.\n\n온라인 채널에서는 배우자와 공동명의인 경우에만 신청할 수 있습니다. 공동명의인이 배우자가 아닌 가족 또는 제3자라면 고객센터 상담을 통해 대출을 진행하셔야 해요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "닫기",
+              "nextStepId": "JOINT_OWNER02"
+            },
+            {
+              "label": "상담하기",
+              "nextStepId": "JOINT_OWNER_TERM_CONSULT"
+            }
+          ]
+        },
+        "notes": "'가족'/'제3자' 선택 시 뜨는 바텀시트 안내 모달. '닫기'는 JOINT_OWNER02로 복귀해 재선택하도록 함."
+      },
+      {
+        "stepId": "JOINT_OWNER_TERM_CONSULT",
+        "section": "JOINT_OWNER",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "redirect",
+        "figmaNodeId": "109:282960",
+        "botMessage": "고객센터 상담으로 안내해드릴게요.\n\n배우자가 아닌 가족 또는 제3자와 공동명의인 경우에는 유선 상담을 통해 대출 진행 여부를 확인할 수 있습니다."
+      },
+      {
+        "stepId": "JOINT_OWNER_COMPLETE",
+        "section": "JOINT_OWNER",
+        "type": "info",
+        "cardColor": "white",
+        "figmaNodeId": "109:282806",
+        "botMessage": "명의 정보를 모두 확인했어요.\n\n이어서 선택하신 대출목적에 맞는 추가정보를 확인하겠습니다.",
+        "notes": "정책: 공동명의인 정보조회가 완료되면 대출목적별 추가정보 입력 후 한도와 금리를 산정. 공동명의인 동의와 배우자 소득 합산 동의는 별도 절차로 관리되며 본 섹션 범위 밖. [통합 시 조정] 공동명의 여부 확인 완료 후 loanPurpose에 따라 목적별 추가정보 섹션으로 분기(재조정 전에는 곧바로 LTV로 연결). loanPurpose는 PURPOSE01에서 이미 확정된 값이라 별도 확인 턴 없이 자동 통과(autoAdvanceIfKnown)하며, 이 스텝의 안내 문구는 다음 목적별 추가정보 스텝 메시지 앞에 한 번만 덧붙여 노출됨.",
+        "autoAdvanceIfKnown": true,
+        "branches": [
+          {
+            "condition": "loanPurpose = 매매 (아파트 구입하기)",
+            "nextStepId": "INFO_BUY01"
+          },
+          {
+            "condition": "loanPurpose = 대환 (주택담보대출 갈아타기)",
+            "nextStepId": "INFO_REFI01"
+          },
+          {
+            "condition": "loanPurpose = 일반 (생활안정자금 받기)",
+            "nextStepId": "INFO_FUNDS01"
+          },
+          {
+            "condition": "loanPurpose = 임차반환 (세입자에게 보증금 돌려주기)",
+            "nextStepId": "INFO_DEPOSIT01"
+          }
+        ],
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        }
+      },
+      {
+        "stepId": "LTV01",
+        "section": "LTV",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "입력해주신 정보를 기준으로 LTV 조회를 완료했어요. 확인된 결과는 아래와 같습니다.\n\n- 기준 시세 정보: 강남상가아파트, 주상복합 94세대 (53년차), 강남구 압구정로2길 46 (테스트용 고정 KB시세조회 결과)\n- LTV 가능금액: {ltv_available_amount}\n- LTV 비율: {ltv_ratio}\n\n내용을 확인하신 뒤 다음 단계로 진행해 주세요.",
+        "apiCall": {
+          "name": "LTV조회",
+          "note": "대출목적, 테스트용 고정 KB시세조회 결과(강남상가아파트), 공동명의 여부, 대출목적별 추가정보 등이 확보된 뒤 LTV를 조회한다. KB시세조회 결과와 LTV 가능금액은 별도 값이며 동일시하지 않는다. 대출목적이 변경되면 이전 LTV 결과를 폐기하고 재조회한다. 상담봇이 직접 LTV를 계산하지 않는다."
+        },
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "nextStepId": "LTV02",
+        "figmaNodeId": "113:64288",
+        "notes": "[통합 시 조정] LTV 결과 화면은 APT_PRICE05_API의 고정 Mock 시세조회 결과(강남상가아파트)를 그대로 재사용하며, 사용자가 APT_PRICE 단계에서 실제로 무엇을 검색·선택했는지와 무관하다. 이 고정 결과는 담보가치 참고용 기준정보이며 LTV 가능금액 자체가 아니다."
+      },
+      {
+        "stepId": "LTV02",
+        "section": "LTV",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "적용 가능한 금리방식을 안내드릴게요. 금리와 변동 시점을 비교하신 뒤 원하시는 방식을 직접 선택해 주세요.\n\n- 변동금리: 최저 5.03%\n  매년 1월 1일 금리 변동\n- 3년 고정 후 변동금리: 최저 4.63%\n  3년 고정 이후 매년 1월 1일 금리 변동\n- 5년 고정 후 변동금리: 최저 4.63%\n  5년 고정 이후 매년 1월 1일 금리 변동\n\n신한은행 보험상품을 이용 중이시면 0.2%p 추가 우대를 받으실 수 있어요.",
+        "note": "정책: LTV 가능금액 조회 후 대출목적에 따라 조회된 금리방식 선택지를 그대로 제시하며, 상담봇이 상품코드만으로 고객 대신 금리방식을 선택하지 않는다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "변동금리",
+              "nextStepId": "LTV03",
+              "setsState": {
+                "ratePlan": "변동금리"
+              }
+            },
+            {
+              "label": "3년 고정 후 변동금리",
+              "nextStepId": "LTV03",
+              "setsState": {
+                "ratePlan": "3년 고정 후 변동금리"
+              }
+            },
+            {
+              "label": "5년 고정 후 변동금리",
+              "nextStepId": "LTV03",
+              "setsState": {
+                "ratePlan": "5년 고정 후 변동금리"
+              }
+            }
+          ]
+        },
+        "figmaNodeId": "113:64288"
+      },
+      {
+        "stepId": "LTV03",
+        "section": "LTV",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "대출을 희망하시는 날짜를 입력해 주세요.\n\n- 오늘 이후 날짜만 선택할 수 있어요.\n- 신청일로부터 2개월 이내의 날짜만 선택할 수 있어요.\n\n꼭 확인해 주세요.\n- 대출 심사에서 확인된 정보가 다르거나 대출 정보를 변경하면 예상 한도와 금리가 달라질 수 있습니다.\n- 변동금리 변동일은 매년 1월 1일입니다.",
+        "notes": "[통합 시 조정] 마지막 줄(변동금리 변동일 안내)은 LTV02에서 선택한 ratePlan 슬롯에 따라 app/flow_engine.py _step_payload에서 동적으로 문구를 교체함(변동금리/3년 고정 후 변동금리/5년 고정 후 변동금리 별로 다른 문구).",
+        "userAction": {
+          "type": "input",
+          "inputType": "date",
+          "label": "대출 희망일",
+          "placeholder": "YYYY-MM-DD",
+          "validation": "오늘 이후 날짜만 입력 가능(오늘 및 과거 날짜 입력 불가), 신청일로부터 2개월 이내"
+        },
+        "nextStepId": "REQUIRED_CHECK01",
+        "figmaNodeId": "113:64263"
+      },
+      {
+        "stepId": "REQUIRED_CHECK01",
+        "section": "REQUIRED_CHECK",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:64700, 113:64713",
+        "botMessage": "이제 담보대출 계약 전에 반드시 확인하셔야 하는 중요사항을 안내드릴게요.\n\n아래 4가지 항목을 하나씩 열어 내용을 충분히 확인해 주세요.\n\n※ 내용을 제대로 이해하지 못한 상태에서 확인했다고 선택하면 추후 권리구제가 어려울 수 있습니다.\n※ 아래 내용은 금소법 제19조 제1항에서 정한 금융상품의 중요한 사항입니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "금리 및 변동여부",
+              "nextStepId": "REQUIRED_CHECK02_01",
+              "completionSlot": "req_check_rate_done"
+            },
+            {
+              "label": "중도상환수수료 및 상환금액・이자율・시기",
+              "nextStepId": "REQUIRED_CHECK03_01",
+              "completionSlot": "req_check_prepay_done"
+            },
+            {
+              "label": "담보물에 관한 사항 및 금융소비자 부담금액",
+              "nextStepId": "REQUIRED_CHECK04_01",
+              "completionSlot": "req_check_collateral_done"
+            },
+            {
+              "label": "고객 권리사항",
+              "nextStepId": "REQUIRED_CHECK05_01",
+              "completionSlot": "req_check_rights_done"
+            },
+            {
+              "label": "모두 확인했어요.",
+              "nextStepId": "TERMS01",
+              "enabledWhen": "위 4개 항목의 completionSlot이 모두 true일 때만 활성화(그 전까지는 비활성 상태로 표시됨)"
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "REQUIRED_CHECK02_01",
+        "section": "REQUIRED_CHECK",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:65066",
+        "botMessage": "1. 금리 및 변동여부\n\n먼저 금리방식의 차이를 안내드릴게요.\n\n- 고정금리: 대출 실행 시 결정된 금리가 대출만기까지 동일하게 유지돼요.\n- 변동금리: 1·3·6·12개월 등 일정 주기마다 대출 기준금리 변동에 따라 대출금리가 바뀌어요.\n- 혼합금리: 고정금리 방식과 변동금리 방식이 결합된 형태예요.\n\n대출금리는 은행의 자금조달금리에 원가요소와 목표이익률인 마진 등을 반영해 정해집니다. 일반적으로 대출 기준금리인 COFIX·국고채·금융채·CD금리·신계약가중평균금리 등과 가산금리의 합으로 표시돼요.\n\n가산금리는 다음 요소로 구성됩니다.\n- 리스크프리미엄\n- 원가요소: 신용도·담보종류별 손실비용, 업무원가, 세금 등\n- 목표이익률\n- 가감조정 전결금리: 부수거래 감면금리 등\n\n결정된 금리는 개별약정으로 별도 정한 항목인 변동금리 기준금리, 거래실적에 따른 부수거래감면금리 등을 제외하면 만기까지 동일하게 적용됩니다. 다만 기한연장·채무자변경처럼 대출조건이 바뀌면 변경 시점의 원가요소·마진·가감조정전결금리에 따라 금리가 달라질 수 있어요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "확인",
+              "nextStepId": "REQUIRED_CHECK01",
+              "setsState": {
+                "req_check_rate_done": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "REQUIRED_CHECK03_01",
+        "section": "REQUIRED_CHECK",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:64726",
+        "botMessage": "2. 중도상환수수료\n\n대출 만기 전에 대출금을 상환하면 중도상환수수료가 발생할 수 있어요.\n\n- 계산식: 중도상환대출금액 × 중도상환수수료율 × (대출잔여일수 ÷ 대출기간)\n- 수수료율: 상품에 따라 1.0%~2.0%\n- 일반적으로 고정금리·혼합금리 방식은 변동금리 방식보다 0.2%p 높아요.\n- 최초 대출취급일로부터 3년까지 적용돼요.\n- 만기까지 3개월 미만 남았다면 부과되지 않아요.\n- 기존 대출을 해지하고 동일 은행과 사실상 동일한 계약을 다시 체결한 경우, 두 계약 기간을 합산해 3년이 지난 뒤 해지하면 수수료가 면제돼요.\n\n예시\n1년 만기 대출을 받은 뒤 6개월 후 1억원을 상환하면 수수료는 1,250,000원입니다.\n\n면제 옵션\n- 일반형: 대출금액의 30% 또는 50% 면제\n- 갱신형: 매년 대출금액의 10% 면제, 이월 불가\n\n면제비율이 높을수록 대출금리가 높을 수 있다는 점도 함께 확인해 주세요.\n\n3. 상환금액·이자율·시기\n\n같은 금리와 한도라도 상환방법에 따라 만기까지 부담하는 총 원리금이 달라질 수 있습니다.\n\n예시: 1천만원을 연 5% 이자율로 24개월 대출받은 경우\n- 원금균등분할상환: 월 458,333원~418,403원으로 점차 감소, 총 원리금 약 10,520,833원\n- 거치식 분할상환, 거치 1년: 1~12회 41,666원으로 이자만 납부, 13~24회 875,000원→836,806원, 총 원리금 약 10,770,825원\n- 만기일시상환: 1~23회 41,666원으로 이자만 납부, 24회 10,041,666원, 총 원리금 11,000,000원\n\n이자 계산\n- 만기일시상환·원금균등분할상환: 대출금액 × 이자율 × 이자일수 ÷ 365\n- 윤년은 366으로 계산\n- 연체이자율: 대출이자율 + 연체가산이자율 3%, 최고 연 19%\n\n이자·원금·분할상환금을 약정일에 납부하지 않으면 연체이자가 발생합니다. 분할상환금을 3회 이상 연속 미납하면 기한의 이익을 상실해 대출원금 전액에 연체이자가 적용될 수 있어요. 오피스텔담보대출과 개인사업자 APT담보대출은 2회 이상 연속 미납 시 적용될 수 있습니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "확인",
+              "nextStepId": "REQUIRED_CHECK01",
+              "setsState": {
+                "req_check_prepay_done": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "REQUIRED_CHECK04_01",
+        "section": "REQUIRED_CHECK",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:64910",
+        "botMessage": "4. 담보물에 관한 사항\n\n담보 제공은 재산상 손실로 이어질 수 있는 중요한 법률행위입니다. 별도로 작성하시는 근저당권설정계약서의 내용을 반드시 확인해 주세요.\n\n대출을 위해 담보물을 제공하면 은행은 채권보전을 목적으로 담보부동산에 근저당권을 설정할 수 있습니다. 변제기가 지났는데도 채무를 갚지 못하면 법정절차에 따라 담보물이 처분되어 소유권을 잃을 수 있어요.\n\n5. 금융소비자 부담금\n\n대출 과정에서 발생할 수 있는 비용은 다음과 같습니다.\n\n- 기존 근저당권 설정등기 감액·말소: 건당 50,000원\n- 근저당권 설정 관련 주소 변경 등: 필지당 30,000원, 인원수에 따라 가산\n- 등기필증이 없는 경우 확인서면: 30,000원, 인원수에 따라 가산\n- 국민주택채권 매입비용: 근저당 채권최고액의 1% × 채권할인율\n  설정일 기준으로 적용되며, 예를 들어 '23.2.1 기준 1억원 설정 시 134,640원입니다.\n- 인지세: 대출금액에 따라 차등 적용되며 고객과 은행이 50%씩 부담\n  · 5천만원 이하: 비과세\n  · 5천만원 초과~1억원 이하: 고객부담 35,000원\n  · 1억원 초과~10억원 이하: 고객부담 75,000원\n  · 10억원 초과: 고객부담 175,000원\n\n채무불이행으로 발생하는 비용은 여신거래기본약관에 따라 채무자가 부담합니다. 대출계약을 철회하는 경우에도 은행이 부담한 인지세 등 제세공과금과 저당권 설정 등기비용은 채무자가 부담해요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "확인",
+              "nextStepId": "REQUIRED_CHECK01",
+              "setsState": {
+                "req_check_collateral_done": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "REQUIRED_CHECK05_01",
+        "section": "REQUIRED_CHECK",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:64874",
+        "botMessage": "6. 고객 권리사항\n\n대출 계약과 관련해 고객님이 행사할 수 있는 권리를 안내드릴게요.\n\n청약철회권\n- 계약체결일·계약서류 수령일·대출금 수령일 중 가장 늦은 날부터 14일 이내에 청약을 철회할 수 있어요.\n- 철회 효력이 발생한 뒤에는 취소할 수 없습니다.\n- 서면·전화 등으로 철회 의사를 표시하고, 수령한 대출금·이자·은행이 부담한 인지세 등을 반환해야 해요.\n- 철회하면 5영업일 이내 대출정보가 삭제됩니다.\n- 다만 최근 1개월 안에 2회 이상 철회하면 신규대출·만기연장 거절, 한도 축소, 금리우대 제한 등의 불이익이 있을 수 있어요.\n\n위법계약해지권\n- 적합성·적정성·설명의무 위반 또는 부당권유로 계약을 체결했다면 위약금 없이 해지를 요구할 수 있어요.\n- 위반 사실을 안 날부터 1년, 계약체결일부터 5년 이내에 입증서류를 첨부해 요구해야 합니다.\n\n자료열람요구권\n- 분쟁조정·소송 등 권리구제를 위해 은행이 보관 중인 자료의 열람을 요구할 수 있어요. 사본 제공과 청취도 포함됩니다.\n- 요구일부터 8일 이내에 열람할 수 있어요.\n- 다만 제3자의 이익이나 영업비밀을 침해할 우려가 있으면 열람이 제한되거나 거절될 수 있습니다.\n\n금리인하요구권\n- 취업·승진·재산증가·신용평점 상승 등으로 신용상태가 개선되면 금리인하를 요구할 수 있어요.\n- 영업점 또는 비대면 채널에서 횟수 제한 없이 신청할 수 있습니다.\n- 요구일부터 10영업일 이내에 수용 여부와 사유를 안내받아요.\n- 다만 개선 정도가 경미하거나 신용상태가 금리에 영향을 주지 않는 정책자금대출·집단대출 등의 상품은 수용되지 않을 수 있어요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "확인",
+              "nextStepId": "REQUIRED_CHECK01",
+              "setsState": {
+                "req_check_rights_done": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "TERMS01",
+        "section": "TERMS",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "중요사항 4개 항목을 모두 확인해주셨어요. 이제 대출 진행에 필요한 약관을 안내드릴게요.\n\n각 약관의 내용을 확인한 뒤 동의해 주세요.\n\n필수 약관\n- [필수] 융자통합모바일웹 서비스 이용약관\n- [필수] 전자금융거래 기본약관\n- [필수] 전자금융서비스 이용약관\n- [필수] 개인(신용)정보 수집·이용·제공·조회 동의서(상담용)\n- [필수] 개인(신용)정보 수집·이용·제공 동의서\n- [필수] 개인(신용)정보 수집·이용·제공 동의서(공공마이데이터)\n- [필수] 스크래핑(Scraping) 이용신청서(대출관련서류)\n- [필수] 주택담보대출 상품설명서\n- [필수] 여신거래 기본약관\n- [필수] 대출거래 약정서\n- [필수] 금융상품의 적합성·적정성 관련 고객 정보 확인서\n- [필수] 자동이체 신청서\n\n선택 약관\n- [선택] 상품의 소개 등을 위한 상세 동의서\n\n필수 항목에 모두 동의해야 다음 단계로 진행할 수 있습니다. 각 약관은 개별적으로 열어보고 체크하실 수 있어요.",
+        "note": "정책: 현재 진행 중인 대출상품명을 화면 상단에 표시. 고객의 대출목적/조건에 해당하는 약관만 제공(예: 주택구입목적 아닌 고객에게 주택구입목적 추가약정서를 필수로 요구하지 않음). 대출목적·조건에 따라 추가약정서(주택구입목적 고지의무 관련, 기존주택 처분조건 규제지역, 기존주택 보유 인정, 규제지역 고가주택 임차보증금반환)가 추가로 노출될 수 있음(이 화면 캡처에는 기본 세트만 표시됨). 필수 약관 중 하나라도 미동의면 다음 단계로 이동 불가, 선택 약관 미동의는 무방.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "전체 동의",
+              "nextStepId": "TERMS02"
+            }
+          ]
+        },
+        "figmaNodeId": "113:66583",
+        "notes": "[통합 시 조정] REQUIRED_CHECK06의 완료 안내를 TERMS01 도입부로 병합(별도의 확인 전용 스텝 제거)."
+      },
+      {
+        "stepId": "TERMS02",
+        "section": "TERMS",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "상품 안내를 받으실 알림 수신 채널을 선택해 주세요.\n\n전체·전화·문자·이메일·DM 중에서 선택할 수 있으며, 아무 채널도 선택하지 않아도 대출 진행에는 영향이 없습니다.",
+        "note": "정책: 상품 소개 등을 위한 선택 동의를 한 경우에만 알림 수신 채널 선택 가능. 전체 선택 시 전화/문자/이메일/DM 모두 선택되며, 개별 채널 해제 시 전체 상태도 해제됨. 알림 수신 채널 미선택을 이유로 한도조회를 중단하지 않음.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "전체",
+              "nextStepId": "TERMS02"
+            },
+            {
+              "label": "전화",
+              "nextStepId": "TERMS02"
+            },
+            {
+              "label": "문자",
+              "nextStepId": "TERMS02"
+            },
+            {
+              "label": "이메일",
+              "nextStepId": "TERMS02"
+            },
+            {
+              "label": "DM",
+              "nextStepId": "TERMS02"
+            }
+          ]
+        },
+        "userActionSecondary": {
+          "type": "confirm",
+          "label": "다음"
+        },
+        "nextStepId": "PHONE_AUTH01",
+        "figmaNodeId": "113:66645"
+      },
+      {
+        "stepId": "PHONE_AUTH01",
+        "section": "PHONE_AUTH",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:67212",
+        "botMessage": "이제 고객님 본인 여부를 확인하기 위해 휴대폰 인증을 진행할게요.\n\n이름, 주민등록번호, 통신사, 휴대폰번호를 정확하게 입력해 주세요.",
+        "userAction": {
+          "type": "form",
+          "label": "인증번호 요청",
+          "fields": [
+            {
+              "name": "이름",
+              "inputType": "text",
+              "placeholder": "입력"
+            },
+            {
+              "name": "주민등록번호",
+              "inputType": "text",
+              "placeholder": "앞6자리 / 뒤7자리"
+            },
+            {
+              "name": "통신사",
+              "inputType": "select",
+              "placeholder": "선택",
+              "opensStepId": "PHONE_AUTH01_CARRIER"
+            },
+            {
+              "name": "휴대폰번호",
+              "inputType": "number",
+              "placeholder": "숫자만 입력"
+            }
+          ]
+        },
+        "nextStepId": "PHONE_AUTH02"
+      },
+      {
+        "stepId": "PHONE_AUTH01_CARRIER",
+        "section": "PHONE_AUTH",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:67249",
+        "botMessage": "이용 중인 통신사를 선택해 주세요. 일반 통신사와 알뜰폰을 구분해 정확히 선택해주셔야 합니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "SKT",
+              "nextStepId": "PHONE_AUTH01",
+              "setsState": {
+                "carrierType": "일반"
+              }
+            },
+            {
+              "label": "KT",
+              "nextStepId": "PHONE_AUTH01",
+              "setsState": {
+                "carrierType": "일반"
+              }
+            },
+            {
+              "label": "LGU+",
+              "nextStepId": "PHONE_AUTH01",
+              "setsState": {
+                "carrierType": "일반"
+              }
+            },
+            {
+              "label": "SKT 알뜰폰",
+              "nextStepId": "PHONE_AUTH01",
+              "setsState": {
+                "carrierType": "MVNO"
+              }
+            },
+            {
+              "label": "KT 알뜰폰",
+              "nextStepId": "PHONE_AUTH01",
+              "setsState": {
+                "carrierType": "MVNO"
+              }
+            },
+            {
+              "label": "LGU+ 알뜰폰",
+              "nextStepId": "PHONE_AUTH01",
+              "setsState": {
+                "carrierType": "MVNO"
+              }
+            }
+          ]
+        },
+        "nextStepId": "PHONE_AUTH01",
+        "note": "선택 즉시 바텀시트가 닫히고 PHONE_AUTH01의 통신사 필드에 값이 채워짐. 선택값이 SKT/KT/LGU+(일반) 인지 OO 알뜰폰(MVNO)인지에 따라 이후 PHONE_AUTH03 약관 분기가 결정됨"
+      },
+      {
+        "stepId": "PHONE_AUTH02",
+        "section": "PHONE_AUTH",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:67266",
+        "botMessage": "입력하신 본인인증 정보를 한 번 더 확인해 주세요.\n\n이름, 주민등록번호, 통신사, 휴대폰번호가 모두 정확하면 인증번호를 요청해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "인증번호 요청"
+        },
+        "nextStepId": "PHONE_AUTH03_CARRIER_TYPE_CHECK"
+      },
+      {
+        "stepId": "PHONE_AUTH03_CARRIER_TYPE_CHECK",
+        "section": "PHONE_AUTH",
+        "type": "info",
+        "cardColor": "white",
+        "figmaNodeId": "113:68371",
+        "botMessage": "선택하신 통신사 유형을 확인하고 있어요. 확인이 끝나면 필요한 본인인증 약관을 안내드릴게요.",
+        "isSystemBranch": true,
+        "autoAdvanceIfKnown": true,
+        "notes": "[통합 시 조정] carrierType은 PHONE_AUTH01_CARRIER에서 이미 확정된 값이라 별도 확인 턴 없이 자동 통과(autoAdvanceIfKnown)하며, 이 스텝의 안내 문구는 다음 약관동의 스텝(PHONE_AUTH04_TERMS/PHONE_AUTH04_TERMS_MVNO) 메시지 앞에 한 번만 덧붙여 노출됨.",
+        "branches": [
+          {
+            "condition": "선택 통신사가 SKT 알뜰폰/KT 알뜰폰/LGU+ 알뜰폰(MVNO)인 경우",
+            "nextStepId": "PHONE_AUTH04_TERMS_MVNO"
+          },
+          {
+            "condition": "선택 통신사가 SKT/KT/LGU+(일반) 인 경우",
+            "nextStepId": "PHONE_AUTH04_TERMS"
+          }
+        ],
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        }
+      },
+      {
+        "stepId": "PHONE_AUTH04_TERMS",
+        "section": "PHONE_AUTH",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:67325",
+        "botMessage": "휴대폰 본인인증을 진행하려면 아래 필수 약관에 동의해주셔야 합니다.\n\n- [필수] 개인(신용)정보 수집 및 이용동의\n- [필수] 고유식별정보의 처리\n- [필수] 통신사 이용약관\n- [필수] 서비스 이용약관\n\n내용을 확인하신 뒤 동의하고 진행해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "동의하고 진행할게요"
+        },
+        "nextStepId": "PHONE_AUTH05_VERIFY_API"
+      },
+      {
+        "stepId": "PHONE_AUTH04_TERMS_MVNO",
+        "section": "PHONE_AUTH",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:67344",
+        "botMessage": "알뜰폰을 이용한 휴대폰 본인인증을 진행하려면 아래 필수 약관에 동의해주셔야 합니다.\n\n- [필수] 개인(신용)정보 수집 및 이용동의\n- [필수] 고유식별정보의 처리\n- [필수] 통신사 이용약관\n- [필수] 서비스 이용약관\n- [필수] 제3자 정보 제공동의\n\n내용을 확인하신 뒤 동의하고 진행해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "동의하고 진행할게요"
+        },
+        "nextStepId": "PHONE_AUTH05_VERIFY_API",
+        "note": "알뜰폰(MVNO) 통신사 선택 시에만 노출되는 변형 화면. 일반 약관 대비 '[필수] 제3자 정보 제공동의' 항목이 1개 추가됨(알뜰폰 사업자가 원 통신사망 정보를 조회하기 위한 제3자 제공 근거로 추정)"
+      },
+      {
+        "stepId": "PHONE_AUTH05_VERIFY_API",
+        "section": "PHONE_AUTH",
+        "type": "api",
+        "cardColor": "white",
+        "figmaNodeId": "113:68383",
+        "botMessage": "필수 약관 동의를 확인했어요.\n\n현재 테스트 환경에서는 실제 통신사 명의확인 API를 호출하지 않고, 명의가 일치한 것으로 처리해 다음 인증 단계로 진행합니다.",
+        "isSystemBranch": true,
+        "autoAdvanceIfKnown": true,
+        "branches": [
+          {
+            "condition": "명의 일치(인증 성공)",
+            "nextStepId": "PHONE_AUTH06"
+          },
+          {
+            "condition": "명의 불일치(인증 실패)",
+            "nextStepId": "PHONE_AUTH05_MISMATCH"
+          }
+        ],
+        "note": "테스트 전용: 실제 통신사 명의확인 API를 호출하지 않는다. 테스트에서는 명의 일치 결과로 자동 진행한다. branches는 운영 연동 시 참고용이며 테스트 실행에서는 사용하지 않는다.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "nextStepId": "PHONE_AUTH06",
+        "testMock": {
+          "enabled": true,
+          "callRealApi": false,
+          "result": "명의 일치",
+          "nextStepId": "PHONE_AUTH06"
+        }
+      },
+      {
+        "stepId": "PHONE_AUTH05_MISMATCH",
+        "section": "PHONE_AUTH",
+        "type": "info",
+        "cardColor": "grey",
+        "isTerminal": false,
+        "figmaNodeId": "113:67278",
+        "botMessage": "입력하신 고객정보와 휴대폰 명의자가 일치하지 않아요.\n\n이름, 주민등록번호, 통신사, 휴대폰번호를 다시 확인하고 수정한 뒤 재시도해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "note": "운영 연동 시 명의 불일치가 반환된 경우의 재입력 경로. 메시지 내용과 동일하게 PHONE_AUTH01로 돌아가 재시도한다. 현재 테스트 모드에서는 PHONE_AUTH05_VERIFY_API가 성공 목업으로 처리되어 이 스텝에 진입하지 않는다.",
+        "nextStepId": "PHONE_AUTH01"
+      },
+      {
+        "stepId": "PHONE_AUTH06",
+        "section": "PHONE_AUTH",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:67301",
+        "botMessage": "테스트용 인증번호 숫자 6자리를 입력해 주세요.\n\n현재 테스트 환경에서는 실제 인증문자를 발송하지 않으며, 숫자 6자리 형식만 확인한 뒤 다음 단계로 진행합니다.",
+        "userAction": {
+          "type": "input",
+          "label": "인증번호(숫자 6자리)",
+          "placeholder": "숫자 6자리 입력",
+          "timer": "2:59",
+          "nextStepId": "PHONE_AUTH07_CHECK_EXPIRY"
+        },
+        "secondaryUserAction": {
+          "type": "button",
+          "label": "재요청",
+          "nextStepId": "PHONE_AUTH06_RESEND_CHECK"
+        },
+        "nextStepId": "PHONE_AUTH07_CHECK_EXPIRY",
+        "notes": "테스트 전용: 실제 SMS 발송 API를 호출하지 않는다. 숫자 6자리 입력 형식만 받고 이후 검증 스텝은 테스트 성공값으로 처리한다."
+      },
+      {
+        "stepId": "PHONE_AUTH06_RESEND_CHECK",
+        "section": "PHONE_AUTH",
+        "type": "info",
+        "cardColor": "white",
+        "figmaNodeId": "113:68395",
+        "botMessage": "현재 테스트 환경에서는 실제 인증번호 재전송 API를 호출하지 않아요.\n\n재요청을 선택하면 테스트용 인증시간만 다시 시작한 것으로 처리합니다.",
+        "isSystemBranch": true,
+        "branches": [
+          {
+            "condition": "직전 발송 후 30초 미경과(재요청 불가)",
+            "nextStepId": "PHONE_AUTH06_WAIT"
+          },
+          {
+            "condition": "직전 발송 후 30초 경과(재요청 가능) — 인증문자 재전송 및 인증시간 초기화",
+            "nextStepId": "PHONE_AUTH06"
+          }
+        ],
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "notes": "테스트 전용: 외부 재전송 API 없이 로컬 테스트 흐름만 유지한다."
+      },
+      {
+        "stepId": "PHONE_AUTH06_WAIT",
+        "section": "PHONE_AUTH",
+        "type": "info",
+        "cardColor": "grey",
+        "figmaNodeId": "113:67321",
+        "botMessage": "인증번호를 보낸 뒤 30초 안에는 다시 전송할 수 없어요.\n\n잠시 기다리신 후 재요청해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "nextStepId": "PHONE_AUTH06"
+      },
+      {
+        "stepId": "PHONE_AUTH07_CHECK_EXPIRY",
+        "section": "PHONE_AUTH",
+        "type": "api_result",
+        "cardColor": "white",
+        "figmaNodeId": "113:68405",
+        "botMessage": "",
+        "isSystemBranch": true,
+        "branches": [
+          {
+            "condition": "인증 유효시간(타이머) 만료",
+            "nextStepId": "PHONE_AUTH07_EXPIRED"
+          },
+          {
+            "condition": "인증 유효시간 이내",
+            "nextStepId": "PHONE_AUTH08_CHECK_CODE"
+          }
+        ],
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true,
+        "note": "테스트 전용: 실제 인증 서버 조회 없이 유효시간 이내로 처리해 PHONE_AUTH08_CHECK_CODE로 자동 진행한다.",
+        "nextStepId": "PHONE_AUTH08_CHECK_CODE"
+      },
+      {
+        "stepId": "PHONE_AUTH07_EXPIRED",
+        "section": "PHONE_AUTH",
+        "type": "info",
+        "cardColor": "grey",
+        "figmaNodeId": "113:67317",
+        "botMessage": "인증 유효시간이 만료됐어요.\n\n재요청 버튼을 눌러 새 인증번호를 받은 뒤 다시 입력해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "nextStepId": "PHONE_AUTH06"
+      },
+      {
+        "stepId": "PHONE_AUTH08_CHECK_CODE",
+        "section": "PHONE_AUTH",
+        "type": "api_result",
+        "cardColor": "white",
+        "figmaNodeId": "113:68408",
+        "botMessage": "",
+        "isSystemBranch": true,
+        "branches": [
+          {
+            "condition": "인증번호 일치",
+            "nextStepId": "PHONE_AUTH09_SUCCESS"
+          },
+          {
+            "condition": "인증번호 불일치",
+            "nextStepId": "PHONE_AUTH08_MISMATCH_CODE"
+          }
+        ],
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true,
+        "note": "테스트 전용: 실제 인증번호 검증 API를 호출하지 않고 숫자 6자리 입력이 완료되면 인증번호 일치로 처리한다.",
+        "nextStepId": "PHONE_AUTH09_SUCCESS"
+      },
+      {
+        "stepId": "PHONE_AUTH08_MISMATCH_CODE",
+        "section": "PHONE_AUTH",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "113:68422",
+        "botMessage": "입력하신 인증번호가 일치하지 않아요.\n\n휴대폰으로 받은 숫자 6자리를 다시 확인해 입력해 주세요.",
+        "userAction": {
+          "type": "input",
+          "label": "인증번호(숫자 6자리)",
+          "errorText": "인증번호가 일치하지 않아요.",
+          "timer": "2:23",
+          "nextStepId": "PHONE_AUTH07_CHECK_EXPIRY"
+        },
+        "secondaryUserAction": {
+          "type": "button",
+          "label": "재요청",
+          "nextStepId": "PHONE_AUTH06_RESEND_CHECK"
+        },
+        "nextStepId": "PHONE_AUTH07_CHECK_EXPIRY"
+      },
+      {
+        "stepId": "PHONE_AUTH09_SUCCESS",
+        "section": "PHONE_AUTH",
+        "type": "confirm",
+        "cardColor": "white",
+        "figmaNodeId": "113:67364",
+        "botMessage": "휴대폰 본인인증이 정상적으로 완료됐어요.\n\n이제 대출 적합성 확인 단계로 이어서 진행하겠습니다.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "note": "휴대폰 본인인증 성공 완료 화면. 확인 클릭 시 이 인증 모듈을 호출한 상위 플로우(예: SUITABILITY/EDD/MYDATA 등)로 복귀하며 다음 단계로 진행됨(전체 상담 종료 아님). [통합 시 조정] 별도 확인 클릭 없이 SUITABILITY 진입으로 자동 통과(autoAdvanceIfKnown)하며, 이 스텝의 안내 문구는 다음 스텝 메시지 앞에 한 번만 덧붙여 노출됨.",
+        "nextStepId": "SUITABILITY01",
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SUITABILITY01",
+        "section": "SUITABILITY",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "",
+        "note": "본인인증 완료 직후 진입. 이전에 작성된 적합성 진단 데이터 존재 여부를 조회하는 시스템 단계(화면으로 직접 표현되지 않음, LP01 다이얼로그 등장 조건을 판단). [통합 시 조정] 기존 작성 데이터 유무를 선택지로 묻지 않고, 기본값은 곧바로 SUITABILITY04(신규 입력)로 자동 진행(autoAdvanceIfKnown). 사용자가 대화 중 '예전에 작성했다'는 취지로 자유발화하면(app/flow_engine.py _augment_suitability_prior_claim) suitabilityPriorClaim 슬롯이 세팅되어 SUITABILITY02(더미 이전 데이터 확인)로 분기함.",
+        "branches": [
+          {
+            "condition": "기존 작성 데이터 없음(suitabilityPriorClaim 미확인 시 기본값 - 선택지로 묻지 않고 곧바로 신규입력으로 진행)",
+            "nextStepId": "SUITABILITY04"
+          },
+          {
+            "condition": "suitabilityPriorClaim = SUITABILITY_PRIOR_DATA_CLAIMED (사용자가 대화 중 예전에 작성/입력한 적 있다고 언급한 경우)",
+            "nextStepId": "SUITABILITY02"
+          }
+        ],
+        "figmaNodeId": "113:70587",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SUITABILITY02",
+        "section": "SUITABILITY",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "이전에 작성하신 적합성 확인 내역이 있어요.\n\n현재 상황과 달라진 내용이 없는지 항목별로 확인해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "options": [
+            {
+              "label": "확인",
+              "nextStepId": "SUITABILITY03"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70587",
+        "nextStepId": "SUITABILITY03",
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SUITABILITY03",
+        "section": "SUITABILITY",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "기존에 입력하신 정보를 정리해드릴게요. 현재 내용과 다른 항목이 있다면 수정한 뒤 확인해 주세요.\n\n- 취약금융소비자 여부: 해당없음\n- 대출용도: 주택자금\n- 변제계획: 근로소득\n- 연간소득: 1억 이상\n- 부채규모: 1억 이상\n- 고정지출: 4백만 미만\n- 신용점수: 800점 이상\n- 연령: 만 32세 (본인인증 정보로 자동 조회)\n- 금융소비자구분: 일반금융소비자\n\n이 확인서는 [금융소비자 보호에 관한 법률] 제17조 및 제18조에 따라 작성됩니다. 제공하신 정보가 정확하지 않거나 변경된 경우 적합·적정성 판단 결과가 달라질 수 있어요.\n\n판단 결과는 휴대폰 알림톡으로 전송됩니다.",
+        "note": "각 항목을 다시 탭하면 해당 항목의 선택 바텀시트(SUITABILITY04_01~07과 동일한 팝업)가 열려 값을 수정할 수 있음. 값 수정 후에도 이 화면으로 되돌아옴.",
+        "userAction": {
+          "type": "editable_recap",
+          "fields": [
+            {
+              "label": "취약금융소비자 여부",
+              "value": "해당없음",
+              "editStepId": "SUITABILITY04_01"
+            },
+            {
+              "label": "대출용도",
+              "value": "주택자금",
+              "editStepId": "SUITABILITY04_02"
+            },
+            {
+              "label": "변제계획",
+              "value": "근로소득",
+              "editStepId": "SUITABILITY04_03"
+            },
+            {
+              "label": "연간소득",
+              "value": "1억 이상",
+              "editStepId": "SUITABILITY04_04"
+            },
+            {
+              "label": "부채규모",
+              "value": "1억 이상",
+              "editStepId": "SUITABILITY04_05"
+            },
+            {
+              "label": "고정지출",
+              "value": "4백만 미만",
+              "editStepId": "SUITABILITY04_06"
+            },
+            {
+              "label": "신용점수",
+              "value": "800점 이상",
+              "editStepId": "SUITABILITY04_07"
+            },
+            {
+              "label": "연령",
+              "value": "만 32세",
+              "readonly": true
+            },
+            {
+              "label": "금융소비자구분",
+              "value": "일반금융소비자",
+              "editable": true,
+              "options": [
+                "일반금융소비자",
+                "전문금융소비자"
+              ]
+            }
+          ],
+          "options": [
+            {
+              "label": "확인했어요",
+              "nextStepId": "EDD01",
+              "crossSection": "EDD"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70567"
+      },
+      {
+        "stepId": "SUITABILITY04",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "신한은행 대출상품이 고객님의 상황에 적합한지 확인하기 위해 몇 가지 정보를 받을게요.\n\n아래 항목을 모두 사실에 맞게 선택해 주세요. 연령은 본인인증 정보를 통해 자동으로 입력됩니다.\n\n이 확인서는 [금융소비자 보호에 관한 법률] 제17조 및 제18조에 따라 작성됩니다. 제공하신 정보가 정확하지 않거나 변경된 경우 적합·적정성 판단 결과가 달라질 수 있어요.\n\n판단 결과는 휴대폰 알림톡으로 전송되며, 이 절차를 진행하면 해당 목적을 위한 개인정보 수집·이용·제공에 동의하시는 것으로 처리됩니다.",
+        "note": "8개 필드(신용점수 제외 7개는 선택형 bottomSheet, 연령은 읽기전용 자동입력) + 금융소비자구분 세그먼트가 모두 채워져야 하단 '확인했어요' 버튼이 활성화됨. 상담봇은 고객의 직업/소득/나이로 답을 대신 선택하지 않는다.",
+        "userAction": {
+          "type": "form",
+          "fields": [
+            {
+              "label": "취약금융소비자 여부",
+              "type": "select",
+              "nextStepId": "SUITABILITY04_01"
+            },
+            {
+              "label": "대출용도",
+              "type": "select",
+              "nextStepId": "SUITABILITY04_02"
+            },
+            {
+              "label": "변제계획",
+              "type": "select",
+              "nextStepId": "SUITABILITY04_03"
+            },
+            {
+              "label": "연간소득",
+              "type": "select",
+              "nextStepId": "SUITABILITY04_04"
+            },
+            {
+              "label": "부채규모",
+              "type": "select",
+              "nextStepId": "SUITABILITY04_05"
+            },
+            {
+              "label": "고정지출",
+              "type": "select",
+              "nextStepId": "SUITABILITY04_06"
+            },
+            {
+              "label": "신용점수",
+              "type": "select",
+              "nextStepId": "SUITABILITY04_07"
+            },
+            {
+              "label": "연령",
+              "type": "readonly",
+              "value": "만 32세 (본인인증 정보로 자동 조회, 수정 불가)"
+            },
+            {
+              "label": "금융소비자구분",
+              "type": "segment",
+              "options": [
+                "일반금융소비자",
+                "전문금융소비자"
+              ],
+              "default": "일반금융소비자",
+              "helpTooltip": "전문금융소비자는 '국가기관, 한국은행, 금융기관, 상시근로자 5인 이상의 법인, 대출모집인 등'을 의미합니다. 일반금융소비자는 전문금융소비자가 아닌 금융소비자를 의미합니다.",
+              "helpText": "전문금융소비자 중 상시근로자 5인 이상의 법인, 조합, 단체의 경우 일반금융소비자와 같은 대우를 받기 원하시면 일반금융소비자로 체크하여주시기 바랍니다."
+            }
+          ],
+          "options": [
+            {
+              "label": "확인했어요",
+              "nextStepId": "EDD01",
+              "crossSection": "EDD",
+              "enabledWhen": "모든 필드 입력 완료"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70447"
+      },
+      {
+        "stepId": "SUITABILITY04_01",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "취약금융소비자 해당 여부를 선택해 주세요. 현재 상황에 가장 정확한 항목을 선택하시면 됩니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "해당 없음",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "고령자(만 65세 이상)",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "은퇴자",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "주부",
+              "nextStepId": "SUITABILITY04"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70524"
+      },
+      {
+        "stepId": "SUITABILITY04_02",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "이번 대출자금을 어디에 사용하실 예정인지 대출용도를 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "주택자금",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "전세자금",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "사업자금",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "교육비",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "부채상환",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "생활자금",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "기타",
+              "nextStepId": "SUITABILITY04_02_01"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70519"
+      },
+      {
+        "stepId": "SUITABILITY04_02_01",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "선택지에 해당하는 대출용도가 없다면 실제 사용 목적을 직접 입력해 주세요.",
+        "userAction": {
+          "type": "text_input",
+          "placeholder": "입력",
+          "options": [
+            {
+              "label": "확인",
+              "nextStepId": "SUITABILITY04"
+            }
+          ]
+        },
+        "note": "대출용도로 '기타'를 선택한 경우에만 등장. 정책상 반드시 사용자에게 직접 입력을 받아야 하며 상담봇이 임의로 값을 채우지 않는다.",
+        "figmaNodeId": "113:70529"
+      },
+      {
+        "stepId": "SUITABILITY04_03",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "대출금을 어떤 소득으로 상환하실 계획인지 변제계획을 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "근로소득",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "사업소득",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "임대소득",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "연금소득",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "가족소득",
+              "nextStepId": "SUITABILITY04"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70514"
+      },
+      {
+        "stepId": "SUITABILITY04_04",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "현재 연간소득에 해당하는 구간을 선택해 주세요. 실제 소득 기준으로 답변해주셔야 정확한 판단이 가능합니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "1억 이상",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "5천만 ~ 1억 미만",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "1천만 ~ 5천만 미만",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "1천만 미만",
+              "nextStepId": "SUITABILITY04"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70509"
+      },
+      {
+        "stepId": "SUITABILITY04_05",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "현재 보유한 전체 부채규모에 해당하는 구간을 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "1억 이상",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "5천만 ~ 1억 미만",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "1천만 ~ 5천만 미만",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "1천만 미만",
+              "nextStepId": "SUITABILITY04"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70504"
+      },
+      {
+        "stepId": "SUITABILITY04_06",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "매월 정기적으로 지출하는 고정지출 금액에 해당하는 구간을 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "4백만 이상",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "4백만 미만",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "3백만 미만",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "2백만 미만",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "1백만 미만",
+              "nextStepId": "SUITABILITY04"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70499"
+      },
+      {
+        "stepId": "SUITABILITY04_07",
+        "section": "SUITABILITY",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "현재 알고 계신 신용점수 구간을 선택해 주세요.\n\n정확한 점수를 모르시면 신한은행의 점수조회에 동의하는 항목을 선택하실 수 있어요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "800점 이상",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "800점 미만 ~ 600점 이상",
+              "nextStepId": "SUITABILITY04"
+            },
+            {
+              "label": "잘 모름(당사의 점수조회 동의)",
+              "nextStepId": "SUITABILITY04_07_01"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70494"
+      },
+      {
+        "stepId": "SUITABILITY04_07_01",
+        "section": "SUITABILITY",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "고객님의 신용점수를 신한은행이 조회할 수 있도록 동의해 주세요.\n\n동의해주시면 고객님이 직접 점수를 입력하지 않아도 신용점수를 조회해 반영하겠습니다.",
+        "note": "신용점수 선택 화면에서 '잘 모름(당사의 점수조회 동의)'을 선택했을 때의 후속 처리를 추정하여 구성한 단계(별도의 전용 화면 프레임은 확인되지 않음). 동의 및 조회 완료 후 신용점수 필드가 자동으로 채워진 채 메인 폼으로 복귀.",
+        "userAction": {
+          "type": "confirm",
+          "options": [
+            {
+              "label": "동의하고 조회하기",
+              "nextStepId": "SUITABILITY04"
+            }
+          ]
+        },
+        "figmaNodeId": "113:70494"
+      },
+      {
+        "stepId": "EDD01",
+        "section": "EDD",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "다음은 특정금융거래보고법에 따른 고객확인의무 절차입니다.\n\n현재 직업을 선택해 주세요.\n\n※ 정보 제공을 거절하시거나 고객정보 확인이 불가능한 경우 금융거래가 제한될 수 있어요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "직장인",
+              "nextStepId": "EDD03"
+            },
+            {
+              "label": "기타(주부, 프리랜서 등)",
+              "nextStepId": "EDD03"
+            },
+            {
+              "label": "개인사업자",
+              "nextStepId": "EDD04"
+            }
+          ]
+        },
+        "figmaNodeId": "113:71952",
+        "notes": "[통합 시 조정] EDD01(직업 선택 트리거)과 EDD02(바텀시트 옵션)를 하나의 턴으로 병합, 직업 선택지를 이 스텝에서 바로 선택 가능하도록 함. 바텀시트 내 실제 옵션 라벨은 Figma 목업에서 '타이틀을 입력하세요' 플레이스홀더로 남아있어 미확정. 화면명(BT01_직장인선택/BT02_개인사업자선택)과 정책주석(직업 선택지: 직장인, 기타(주부·프리랜서 등), 개인사업자)을 근거로 옵션을 추정함."
+      },
+      {
+        "stepId": "EDD03",
+        "section": "EDD",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "고객확인을 위해 입력하신 정보를 정리해드릴게요. 내용이 맞는지 다시 확인해 주세요.\n\n- 이름: 김신한\n- 주민등록번호: 900415-1******\n- 휴대폰번호: 010.1234.****\n- 직업: 직장인",
+        "note": "직장인 및 '기타' 선택 시 공통으로 사용되는 재확인 화면. 직업 필드 값은 실제 선택값(직장인/기타)으로 대체됨.",
+        "userAction": {
+          "type": "confirm",
+          "label": "다음"
+        },
+        "figmaNodeId": "113:71963",
+        "nextStepId": "EDD07"
+      },
+      {
+        "stepId": "EDD04",
+        "section": "EDD",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "개인사업자로 확인했어요.\n\n고객확인을 위해 개인사업자번호 숫자 10자리를 입력해 주세요.",
+        "userAction": {
+          "type": "input",
+          "label": "개인사업자번호",
+          "placeholder": "숫자 10자리 입력",
+          "confirmLabel": "확인",
+          "capturesSlot": "business_number",
+          "digitLengthValidation": 10
+        },
+        "figmaNodeId": "113:71900",
+        "nextStepId": "EDD05"
+      },
+      {
+        "stepId": "EDD05",
+        "section": "EDD",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "입력하신 개인사업자번호가 하이픈 없이 숫자 10자리 형식에 맞는지 확인하고 있어요.",
+        "branches": [
+          {
+            "condition": "business_number_valid = BUSINESS_NUMBER_VALID_10_DIGITS (숫자 10자리 형식 확인됨)",
+            "nextStepId": "EDD06"
+          },
+          {
+            "condition": "business_number_valid = BUSINESS_NUMBER_INVALID_FORMAT (숫자 10자리가 아님)",
+            "nextStepId": "EDD05_ERR"
+          }
+        ],
+        "figmaNodeId": "113:73327",
+        "nextStepId": "EDD06",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true,
+        "notes": "테스트/목업 환경에서는 실제 사업자등록 실재 여부 API를 조회하지 않는다. 숫자 10자리 형식만 검증한다.",
+        "validationRule": "숫자 10자리 형식만 로컬 검증"
+      },
+      {
+        "stepId": "EDD05_ERR",
+        "section": "EDD",
+        "type": "answer",
+        "cardColor": "white",
+        "botMessage": "입력하신 개인사업자번호가 유효하지 않아요.\n\n하이픈 없이 숫자 10자리로 다시 입력해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "figmaNodeId": "113:71917",
+        "nextStepId": "EDD04"
+      },
+      {
+        "stepId": "EDD06",
+        "section": "EDD",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "개인사업자 고객확인 정보를 정리해드릴게요. 아래 내용이 맞는지 다시 확인해 주세요.\n\n- 이름: 김신한\n- 주민등록번호: 900415-1******\n- 휴대폰번호: 010.1234.****\n- 직업: 개인사업자\n- 개인사업자번호: 3863849123",
+        "userAction": {
+          "type": "confirm",
+          "label": "다음"
+        },
+        "figmaNodeId": "113:71974",
+        "nextStepId": "EDD07"
+      },
+      {
+        "stepId": "EDD07",
+        "section": "EDD",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "확인해주신 정보를 기준으로 고객확인의무 EDD 위험평가를 진행하겠습니다.\n\n평가 결과가 확인될 때까지 잠시만 기다려 주세요.",
+        "note": "Figma 상 'button --> Group(대출가능?) --> ...' 흐름을 나타내는 의사결정 지점. 직장인/기타 재확인 화면(EDD03)과 개인사업자 재확인 화면(EDD06) 모두 이 단계로 합류함. 화면으로 직접 그려져 있지 않아 figmaNodeId는 진단 주석(Group) 노드를 사용.",
+        "apiCall": {
+          "name": "고객확인의무(EDD) 위험평가"
+        },
+        "branches": [
+          {
+            "condition": "대출가능 (위험평가 통과)",
+            "nextStepId": "MYDATA01"
+          },
+          {
+            "condition": "대출불가 (위험평가대상)",
+            "nextStepId": "EDD_TERM"
+          }
+        ],
+        "figmaNodeId": "113:73337",
+        "nextStepId": "MYDATA01",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        }
+      },
+      {
+        "stepId": "EDD_TERM",
+        "section": "EDD",
+        "type": "terminal",
+        "cardColor": "grey",
+        "botMessage": "죄송하지만 고객확인 결과 위험평가대상으로 확인되어 더 이상 대출 신청을 진행할 수 없습니다.\n\n자세한 내용은 대표번호 TEL 1588.6363으로 문의해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "figmaNodeId": "113:73346"
+      },
+      {
+        "stepId": "MYDATA01",
+        "section": "MYDATA",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "고객확인 절차가 완료됐어요. 이제 공공 마이데이터를 통해 소득과 재직 정보를 확인하겠습니다.\n\n김신한님의 신용정보와 직장정보를 안전하게 조회하고 있어요. 현재 진행률은 21%입니다.\n\n※ 신한은행에서 신용조회를 할 때는 알림 횟수와 관계없이 단 1건으로 처리돼요.",
+        "apiCall": {
+          "name": "공공마이데이터 조회 - 신용정보/재직정보",
+          "progress": "21%"
+        },
+        "figmaNodeId": "113:73399",
+        "nextStepId": "MYDATA02",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "notes": "[통합 시 조정] EDD08의 완료 안내를 MYDATA01 도입부로 병합(별도의 확인 전용 스텝 제거).",
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "MYDATA02",
+        "section": "MYDATA",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "신용도에는 영향을 주지 않도록 안전하게 소득정보를 확인하고 있어요.\n\n현재 진행률은 46%입니다. 잠시만 기다려 주세요.",
+        "apiCall": {
+          "name": "공공마이데이터 조회 - 소득정보",
+          "progress": "46%"
+        },
+        "figmaNodeId": "113:73413",
+        "nextStepId": "MYDATA03",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "MYDATA03",
+        "section": "MYDATA",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "기존 대출정보와 MI·MCI 관련 정보를 확인해 고객님께 적용할 수 있는 대출상품을 찾고 있어요.\n\n현재 진행률은 73%입니다.",
+        "apiCall": {
+          "name": "공공마이데이터 조회 - 기존대출정보/MI·MCI정보",
+          "progress": "73%"
+        },
+        "figmaNodeId": "113:73427",
+        "nextStepId": "MYDATA04",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "MYDATA04",
+        "section": "MYDATA",
+        "type": "api_result",
+        "cardColor": "white",
+        "botMessage": "공공 마이데이터 조회가 100%까지 진행됐어요. 거의 마무리 단계입니다.\n\n결과 확인이 끝날 때까지 화면을 닫지 말고 잠시만 기다려 주세요.",
+        "note": "진행률 100% 화면. 여기서 조회가 마무리되며 결과와 무관하게(성공/실패 모두) 다음 섹션인 간편인증(EASY_AUTH)으로 연결됨. 정책상 실패 시 소득 0원/기존대출 없음으로 임의 처리 금지, 간편인증 완료 전까지 성공 처리 금지.",
+        "apiCall": {
+          "name": "공공마이데이터 조회 완료",
+          "progress": "100%"
+        },
+        "figmaNodeId": "113:73441",
+        "nextStepId": "EASY_AUTH01",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        }
+      },
+      {
+        "stepId": "EASY_AUTH01",
+        "section": "EASY_AUTH",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "추가 정보 확인을 위해 간편인증을 진행할게요.\n\n네이버·카카오·토스·패스 인증서 또는 금융인증서 중 사용하실 인증 수단을 선택해 주세요.",
+        "figmaNodeId": "113:73617",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "네이버 인증서",
+              "nextStepId": "EASY_AUTH02_SIMPLE"
+            },
+            {
+              "label": "카카오 인증서",
+              "nextStepId": "EASY_AUTH02_SIMPLE"
+            },
+            {
+              "label": "토스 인증서",
+              "nextStepId": "EASY_AUTH02_SIMPLE"
+            },
+            {
+              "label": "패스 인증서",
+              "nextStepId": "EASY_AUTH02_SIMPLE"
+            },
+            {
+              "label": "금융인증서",
+              "nextStepId": "EASY_AUTH02_FIN"
+            }
+          ]
+        }
+      },
+      {
+        "stepId": "EASY_AUTH02_SIMPLE",
+        "section": "EASY_AUTH",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "선택하신 간편인증을 이용하려면 아래 필수 약관에 동의해주셔야 합니다.\n\n- [필수] 개인(신용)정보 수집 및 이용동의\n- [필수] 개인(신용)정보 제3자 제공 동의서\n\n내용을 확인하신 뒤 동의하고 진행해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "동의하고 진행할게요"
+        },
+        "nextStepId": "EASY_AUTH03_API",
+        "figmaNodeId": "113:73691"
+      },
+      {
+        "stepId": "EASY_AUTH02_FIN",
+        "section": "EASY_AUTH",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "금융인증서 인증을 이용하려면 아래 필수 약관에 동의해주셔야 합니다.\n\n- [필수] 개인(신용)정보 수집·이용·제공동의\n- [필수] 고유식별정보 수집·이용·제공동의\n\n내용을 확인하신 뒤 동의하고 진행해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "동의하고 진행할게요"
+        },
+        "nextStepId": "EASY_AUTH03_API",
+        "figmaNodeId": "113:73708"
+      },
+      {
+        "stepId": "EASY_AUTH03_API",
+        "section": "EASY_AUTH",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "선택하신 인증수단을 확인했어요.\n\n현재 테스트 환경에서는 실제 인증서 호출 API를 실행하지 않고 인증 화면이 정상 호출된 것으로 처리합니다.",
+        "nextStepId": "EASY_AUTH04",
+        "onFailureStepId": "EASY_AUTH03_FAIL",
+        "figmaNodeId": "113:73617",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "testMock": {
+          "enabled": true,
+          "callRealApi": false,
+          "result": "인증서 호출 성공",
+          "nextStepId": "EASY_AUTH04"
+        },
+        "notes": "테스트 전용: 네이버/카카오/토스/패스/금융인증서 외부 호출 API를 실행하지 않는다. 호출 성공 목업으로 EASY_AUTH04로 진행한다."
+      },
+      {
+        "stepId": "EASY_AUTH03_FAIL",
+        "section": "EASY_AUTH",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "선택하신 인증서를 불러오지 못했어요.\n\n해당 인증앱에 가입되어 있지 않은 사용자로 확인됩니다. 다른 인증 수단을 선택하거나 가입 여부를 확인한 뒤 다시 시도해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "nextStepId": "EASY_AUTH01",
+        "exitType": "soft_retry",
+        "figmaNodeId": "113:73674"
+      },
+      {
+        "stepId": "EASY_AUTH04",
+        "section": "EASY_AUTH",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "선택하신 인증수단의 본인인증 단계입니다.\n\n현재 테스트 환경에서는 실제 외부 인증앱을 호출하지 않습니다. ‘인증 완료’를 선택하면 인증을 완료한 것으로 처리해 결과 확인 단계로 진행합니다.",
+        "userAction": {
+          "type": "confirm",
+          "label": "인증 완료"
+        },
+        "options": [
+          {
+            "label": "인증 완료",
+            "nextStepId": "EASY_AUTH05_API"
+          },
+          {
+            "label": "인증 재요청",
+            "nextStepId": "EASY_AUTH03_API"
+          }
+        ],
+        "nextStepId": "EASY_AUTH05_API",
+        "figmaNodeId": "113:73679"
+      },
+      {
+        "stepId": "EASY_AUTH05_API",
+        "section": "EASY_AUTH",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "인증 완료 여부를 확인하고 있어요.\n\n현재 테스트 환경에서는 실제 인증상태 조회 API를 호출하지 않고 인증 성공으로 처리합니다.",
+        "nextStepId": "SCRAPING01",
+        "branches": [
+          {
+            "condition": "테스트 모드",
+            "nextStepId": "SCRAPING01"
+          }
+        ],
+        "figmaNodeId": "113:73679",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "testMock": {
+          "enabled": true,
+          "callRealApi": false,
+          "result": "인증 성공",
+          "nextStepId": "SCRAPING01"
+        },
+        "notes": "테스트 전용: 외부 인증상태 조회 API를 호출하지 않는다. 테스트에서는 인증 성공으로 처리해 SCRAPING01로 진행한다."
+      },
+      {
+        "stepId": "EASY_AUTH05_INCOMPLETE",
+        "section": "EASY_AUTH",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "아직 선택하신 인증수단의 본인인증이 완료되지 않았어요.\n\n운영 연동 환경에서는 해당 인증앱에서 인증을 마친 뒤 다시 확인해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "nextStepId": "EASY_AUTH04",
+        "exitType": "soft_retry",
+        "figmaNodeId": "113:73654",
+        "note": "운영 연동 시 참고용 실패 경로. 현재 테스트 모드에서는 EASY_AUTH05_API 성공 목업으로 인해 진입하지 않는다."
+      },
+      {
+        "stepId": "EASY_AUTH05_EXPIRED",
+        "section": "EASY_AUTH",
+        "type": "info",
+        "cardColor": "white",
+        "botMessage": "간편인증 유효시간이 만료됐어요.\n\n인증 수단을 다시 선택한 뒤 처음부터 인증을 진행해 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "nextStepId": "EASY_AUTH01",
+        "exitType": "soft_retry",
+        "figmaNodeId": "113:73659",
+        "note": "운영 연동 시 참고용 만료 경로. 현재 테스트 모드에서는 EASY_AUTH05_API 성공 목업으로 인해 진입하지 않는다."
+      },
+      {
+        "stepId": "SCRAPING01",
+        "section": "SCRAPING",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "간편인증이 정상적으로 완료됐어요. 이제 대출 심사에 필요한 추가서류와 정보를 확인하겠습니다.\n\n현재 진행률은 21%입니다.\n\n※ 지금 화면을 닫으면 서류 확인이 중단됩니다. 완료될 때까지 화면을 닫지 말고 잠시만 기다려 주세요.",
+        "apiCall": {
+          "name": "스크래핑진행"
+        },
+        "nextStepId": "SCRAPING02",
+        "figmaNodeId": "113:74145",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "notes": "[통합 시 조정] EASY_AUTH06_SUCCESS의 완료 안내를 SCRAPING01 도입부로 병합(별도의 확인 전용 스텝 제거).",
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SCRAPING02",
+        "section": "SCRAPING",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "외부기관으로부터 김신한님의 정보를 안전하게 확인하고 있어요.\n\n현재 진행률은 46%입니다.\n\n※ 지금 화면을 닫으면 서류 확인이 중단됩니다. 완료될 때까지 화면을 닫지 말고 잠시만 기다려 주세요.",
+        "apiCall": {
+          "name": "스크래핑진행"
+        },
+        "nextStepId": "SCRAPING03",
+        "figmaNodeId": "113:74159",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SCRAPING03",
+        "section": "SCRAPING",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "확인된 정보를 바탕으로 김신한님께 적용할 수 있는 대출상품을 찾고 있어요.\n\n현재 진행률은 73%입니다.\n\n※ 지금 화면을 닫으면 서류 확인이 중단됩니다. 완료될 때까지 화면을 닫지 말고 잠시만 기다려 주세요.",
+        "apiCall": {
+          "name": "스크래핑진행"
+        },
+        "nextStepId": "SCRAPING04",
+        "figmaNodeId": "113:74173",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SCRAPING04",
+        "section": "SCRAPING",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "서류 확인이 100%까지 진행됐어요. 이제 마지막 결과를 확인하고 있습니다.\n\n※ 지금 화면을 닫으면 서류 확인이 중단됩니다. 결과가 나올 때까지 화면을 닫지 말고 잠시만 기다려 주세요.",
+        "apiCall": {
+          "name": "스크래핑진행"
+        },
+        "nextStepId": "SCRAPING05_API",
+        "figmaNodeId": "113:74187",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SCRAPING05_API",
+        "section": "SCRAPING",
+        "type": "api_result",
+        "cardColor": "white",
+        "botMessage": "수집된 소득·부채 등 고객정보를 정상적으로 확인할 수 있는지 최종 점검하고 있어요.",
+        "apiCall": {
+          "name": "스크래핑결과확인"
+        },
+        "nextStepId": "LIMIT_RATE01",
+        "branches": [
+          {
+            "condition": "고객 정보 확인 불가",
+            "nextStepId": "SCRAPING05_FAIL"
+          },
+          {
+            "condition": "고객 정보 확인 성공",
+            "nextStepId": "LIMIT_RATE01",
+            "targetSection": "LIMIT_RATE"
+          }
+        ],
+        "figmaNodeId": "113:74187",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "autoAdvanceIfKnown": true
+      },
+      {
+        "stepId": "SCRAPING05_FAIL",
+        "section": "SCRAPING",
+        "type": "question",
+        "cardColor": "grey",
+        "botMessage": "죄송하지만 고객님의 정보를 확인할 수 없어 더 이상 대출 신청을 진행하기 어렵습니다.\n\n다시 시도하시거나 자세한 내용은 대표번호 TEL 1588.6363으로 문의해 주세요.",
+        "terminalReason": "ineligible_data_unverifiable",
+        "figmaNodeId": "113:74344",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "다시 하기",
+              "nextStepId": "SCRAPING01"
+            },
+            {
+              "label": "확인",
+              "nextStepId": null
+            }
+          ]
+        },
+        "isTerminal": false,
+        "notes": "고객정보 확인 실패 오류 스텝. '다시 하기'를 선택할 수 있으므로 구조상 terminal로 취급하지 않는다."
+      },
+      {
+        "stepId": "LIMIT_RATE01",
+        "section": "LIMIT_RATE",
+        "type": "api",
+        "cardColor": "white",
+        "botMessage": "고객님이 입력해주신 정보와 스크래핑으로 확인한 소득·부채 정보를 바탕으로 대출 한도와 금리를 계산하고 있어요.\n\n결과가 나올 때까지 잠시만 기다려 주세요.",
+        "apiCall": {
+          "name": "한도금리계산"
+        },
+        "figmaNodeId": "113:74396",
+        "branches": [
+          {
+            "condition": "공동명의(공동채무자) 있음 — 예",
+            "nextStepId": "LIMIT_RATE02"
+          },
+          {
+            "condition": "공동명의(공동채무자) 없음 — 아니요",
+            "nextStepId": "LIMIT_RATE03"
+          }
+        ],
+        "nextStepId": "LIMIT_RATE03",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        }
+      },
+      {
+        "stepId": "LIMIT_RATE02",
+        "section": "LIMIT_RATE",
+        "type": "api_result",
+        "cardColor": "white",
+        "botMessage": "대출 한도와 금리가 확인됐어요. 공동명의인 동의가 완료된 뒤 상품을 선택할 수 있습니다.\n\n확인된 상품\n- 보증보험 한도우대1 (MCI 가입)\n  최대한도 1,500만원 · 대출금리 3.56%\n- 보증보험 한도우대2 (MI 가입)\n  최대한도 3,000만원 · 대출금리 5.52%\n- 보증보험 한도우대 미가입\n  최대한도 2,300만원 · 대출금리 6.79%\n\n꼭 확인해 주세요.\n- 공동명의인의 동의 절차가 완료된 뒤 대출을 신청할 수 있습니다.\n- 공동명의인의 신용점수에 따라 대출이 불가할 수 있습니다.\n- 대출계약서 작성 시 선택하는 대출기간과 상환방법에 따라 금리와 한도가 달라질 수 있어요.\n- MCI는 서울보증보험에 가입해 대출한도를 높이는 제도이며, 고객 부담금 없이 최대 주택담보비율 LTV까지 대출이 가능해요.\n- MI는 서울보증보험에 가입해 규정 LTV보다 10%p 더 받을 수 있는 제도이며, 고객 부담은 없어요.",
+        "apiCall": {
+          "name": "금리테이블"
+        },
+        "figmaNodeId": "113:74478",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "다시 하기",
+              "nextStepId": "LIMIT_RATE01"
+            },
+            {
+              "label": "동의 받기",
+              "nextStepId": "LIMIT_RATE06"
+            }
+          ]
+        },
+        "nextStepId": "LIMIT_RATE06"
+      },
+      {
+        "stepId": "LIMIT_RATE03",
+        "section": "LIMIT_RATE",
+        "type": "question",
+        "cardColor": "white",
+        "botMessage": "대출 한도와 금리가 확인됐어요. 비교 가능한 상품은 총 3건입니다.\n\n확인된 상품\n- 보증보험 한도우대1 (MCI 가입)\n  최대한도 1,500만원 · 대출금리 3.56%\n- 보증보험 한도우대2 (MI 가입)\n  최대한도 3,000만원 · 대출금리 5.52%\n- 보증보험 한도우대 미가입\n  최대한도 2,300만원 · 대출금리 6.79%\n\n내용을 비교하신 뒤 원하시는 상품을 직접 선택해 주세요.\n\n꼭 확인해 주세요.\n- 대출계약서 작성 시 선택하는 대출기간과 상환방법에 따라 금리와 한도가 달라질 수 있어요.\n- MCI는 서울보증보험에 가입해 대출한도를 높이는 제도이며, 고객 부담금 없이 최대 주택담보비율 LTV까지 대출이 가능해요.\n- MI는 서울보증보험에 가입해 규정 LTV보다 10%p 더 받을 수 있는 제도이며, 고객 부담은 없어요.\n- 한도가 부족하다면 배우자 소득을 합산해 한도 증액을 신청할 수 있어요.",
+        "apiCall": {
+          "name": "금리테이블"
+        },
+        "figmaNodeId": "113:74459",
+        "userAction": {
+          "type": "select",
+          "label": "정렬/상품 선택",
+          "options": [
+            {
+              "label": "금리 낮은 순",
+              "nextStepId": "LIMIT_RATE03"
+            },
+            {
+              "label": "한도 높은 순",
+              "nextStepId": "LIMIT_RATE03"
+            },
+            {
+              "label": "보증보험 한도우대1 (MCI 가입) 선택",
+              "nextStepId": "LIMIT_RATE04"
+            },
+            {
+              "label": "보증보험 한도우대2 (MI 가입) 선택",
+              "nextStepId": "LIMIT_RATE04"
+            },
+            {
+              "label": "보증보험 한도우대 미가입 선택",
+              "nextStepId": "LIMIT_RATE04"
+            },
+            {
+              "label": "한도가 부족하신가요? (배우자 소득 합산)",
+              "nextStepId": "LIMIT_RATE07"
+            },
+            {
+              "label": "다시 하기",
+              "nextStepId": "LIMIT_RATE01"
+            }
+          ]
+        },
+        "nextStepId": "LIMIT_RATE04"
+      },
+      {
+        "stepId": "LIMIT_RATE04",
+        "section": "LIMIT_RATE",
+        "type": "confirm",
+        "cardColor": "white",
+        "botMessage": "선택하신 상품의 한도와 금리를 다시 확인해 주세요.\n\n예시: 보증보험 한도우대1 (MCI 가입)을 선택한 경우\n- 최대한도: 1,500만원\n- 대출금리: 3.56%\n\n이 조건으로 대출 신청을 계속 진행하시겠어요?",
+        "figmaNodeId": "113:74440",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "다시 하기",
+              "nextStepId": "LIMIT_RATE03"
+            },
+            {
+              "label": "한도가 부족하신가요? (배우자 소득 합산)",
+              "nextStepId": "LIMIT_RATE07"
+            },
+            {
+              "label": "대출 신청",
+              "nextStepId": "LIMIT_RATE05"
+            }
+          ]
+        },
+        "nextStepId": "LIMIT_RATE05"
+      },
+      {
+        "stepId": "LIMIT_RATE05",
+        "section": "LIMIT_RATE",
+        "type": "terminal",
+        "cardColor": "grey",
+        "botMessage": "선택하신 상품으로 대출 신청 절차를 이어서 진행하겠습니다.",
+        "figmaNodeId": "113:74440",
+        "terminalReason": "공동명의 없음 경로에서 상품 선택 및 '대출 신청' 의사 확정. 실제 대출 신청 후속 프로세스는 본 통합 파일에서 미모델링이며, APPLY(상담사 콜백 요청)와는 별개이다.",
+        "nextStepId": null,
+        "isTerminal": true,
+        "terminalType": "application"
+      },
+      {
+        "stepId": "LIMIT_RATE06",
+        "section": "LIMIT_RATE",
+        "type": "terminal",
+        "cardColor": "grey",
+        "botMessage": "대출 신청을 계속하려면 공동명의인의 동의가 필요합니다.\n\n공동명의인 동의 절차로 안내해드릴게요.",
+        "figmaNodeId": "113:74478",
+        "terminalReason": "공동명의 있음 경로에서 '동의 받기' 클릭 → JOINT_OWNER(공동명의인 동의) 섹션으로 인계",
+        "nextStepId": null,
+        "isTerminal": true,
+        "terminalType": "redirect",
+        "notes": "공동명의인 전자동의 요청은 Figma 화면설계서에 별도 화면으로 존재하지 않아, 통합 시 이 지점을 미모델링된 후속 절차로의 안내 종료(redirect)로 처리함."
+      },
+      {
+        "stepId": "LIMIT_RATE07",
+        "section": "LIMIT_RATE",
+        "type": "terminal",
+        "cardColor": "grey",
+        "botMessage": "한도 증액을 위해 배우자 소득 합산 신청 절차로 안내해드릴게요.\n\n배우자 소득 합산을 진행하려면 공동명의·공동차주 관련 정보를 다시 확인해야 합니다.",
+        "figmaNodeId": "113:74459",
+        "terminalReason": "'한도가 부족하신가요?' 배너 탭 → JOINT_OWNER(배우자 소득 합산) 섹션으로 인계",
+        "nextStepId": "JOINT_OWNER01",
+        "isTerminal": true,
+        "terminalType": "redirect",
+        "notes": "배우자 소득 합산을 통한 한도 증액을 위해 공동명의(공동차주) 확인 섹션으로 재진입함."
+      },
+      {
+        "stepId": "APPLY01",
+        "section": "APPLY",
+        "type": "api",
+        "cardColor": "white",
+        "isTerminal": false,
+        "figmaNodeId": "110:283767",
+        "botMessage": "상담 신청이 가능한 시간인지 확인하고 있어요.\n\n주택담보대출 상담 신청은 영업일 오전 9시부터 오후 6시까지 가능합니다.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "branches": [
+          {
+            "condition": "영업일 09:00~18:00 이내 (상담 가능 시간)",
+            "nextStepId": "APPLY02"
+          },
+          {
+            "condition": "영업일 18:00 이후 또는 주말/공휴일 등 영업일 아님 (상담 불가 시간)",
+            "nextStepId": "APPLY_UNAVAILABLE"
+          }
+        ],
+        "policyNotes": "상담 가능 시간이나 영업일 조건은 화면설계서 또는 연계 시스템에서 제공한 값만 사용하며, 상담봇이 임의로 상담 가능 시간을 약속하지 않는다."
+      },
+      {
+        "stepId": "APPLY_UNAVAILABLE",
+        "section": "APPLY",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "soft_exit",
+        "figmaNodeId": "109:203240",
+        "botMessage": "현재는 주택담보대출 상담 신청 가능 시간이 아니에요.\n\n상담 신청은 영업일 기준 오전 9시부터 오후 6시까지 가능하니, 가능한 시간에 다시 진행해 주세요.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "확인"
+            }
+          ]
+        },
+        "notes": "다이얼로그 확인 시 신청 화면으로 진입하지 않고 종료(soft exit)됨. 상담불가 시간 정의: 영업일 오후 6시 이후 또는 주말/공휴일 등 영업일이 아닌 시점."
+      },
+      {
+        "stepId": "APPLY02",
+        "section": "APPLY",
+        "type": "question",
+        "cardColor": "white",
+        "isTerminal": false,
+        "figmaNodeId": "110:283209",
+        "figmaNodeIdDoneState": "110:283089",
+        "botMessage": "전문 상담사의 도움이 필요하시군요.\n\n정확한 상담을 위해 이름, 휴대폰번호, 담보물건 주소, 상세주소, 상담 가능 시간을 입력해 주세요. 신청이 완료되면 선택하신 시간에 대출 상담사가 직접 연락드립니다.",
+        "userAction": {
+          "type": "form",
+          "fields": [
+            {
+              "name": "이름",
+              "inputType": "text",
+              "placeholder": "입력",
+              "required": true
+            },
+            {
+              "name": "휴대폰번호",
+              "inputType": "numeric",
+              "placeholder": "숫자만 입력",
+              "required": true,
+              "validation": "숫자 기준 유효성 검사"
+            },
+            {
+              "name": "담보물건 주소",
+              "inputType": "address_search",
+              "placeholder": "검색",
+              "required": true,
+              "opensStepId": "ADDRESS01"
+            },
+            {
+              "name": "상세주소",
+              "inputType": "text",
+              "placeholder": "상세주소 입력",
+              "required": true,
+              "notes": "주소검색 결과 선택 후 별도로 입력받는 필드"
+            },
+            {
+              "name": "상담 가능 시간",
+              "inputType": "select",
+              "placeholder": "시간 선택",
+              "required": true,
+              "opensStepId": "APPLY_TIME"
+            },
+            {
+              "name": "[선택] 상품의 소개 등을 위한 상세 동의서",
+              "inputType": "checkbox_detail",
+              "required": false,
+              "opensStepId": "APPLY_TERMS"
+            }
+          ],
+          "submitButton": {
+            "label": "상담신청",
+            "enabledCondition": "필수 항목(이름/휴대폰번호/담보물건 주소/상세주소/상담 가능 시간) 입력 및 필수 약관동의 완료 시에만 활성화",
+            "nextStepId": "APPLY03"
+          }
+        },
+        "policyNotes": "상담신청은 대출신청과 별도 절차로 관리하며, 상담신청을 했다고 대출이 접수·승인된 것으로 처리하지 않는다. 상담신청용 담보물건 주소는 별도로 입력받는다.",
+        "uncertainty": "화면의 필수 확인 항목 정책 텍스트는 '통신사'도 필수 항목으로 언급하나, 본 화면(APPLY02/_done)에는 통신사 입력 필드가 시각적으로 존재하지 않음. 또한 정책 텍스트는 '필수 약관동의 필수'라 명시하지만 화면에 보이는 동의 체크박스는 '[선택]'(선택 동의)로 표기되어 있어, 필수 약관동의는 이전 단계(TERMS 섹션)에서 이미 완료된 것을 전제로 하는 것으로 추정됨. 실제 필수 약관 완료 여부는 TERMS 섹션 데이터와 대조 확인 필요."
+      },
+      {
+        "stepId": "APPLY_TIME",
+        "section": "APPLY",
+        "type": "question",
+        "cardColor": "white",
+        "isTerminal": false,
+        "figmaNodeId": "109:202028",
+        "botMessage": "상담사가 연락드리기 편한 시간을 선택해 주세요.\n\n상담 가능 시간은 오전 9시부터 오후 6시까지 1시간 단위로 제공됩니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "9 AM – 10 AM"
+            },
+            {
+              "label": "10 AM – 11 AM"
+            },
+            {
+              "label": "11 AM – 12 PM"
+            },
+            {
+              "label": "12 PM – 1 PM"
+            },
+            {
+              "label": "1 PM – 2 PM"
+            },
+            {
+              "label": "2 PM – 3 PM"
+            },
+            {
+              "label": "3 PM – 4 PM"
+            },
+            {
+              "label": "4 PM – 5 PM"
+            },
+            {
+              "label": "5 PM – 6 PM"
+            }
+          ]
+        },
+        "nextStepId": "APPLY02",
+        "notes": "바텀시트 형태의 시간 선택 UI. 화면설계서상 목록 항목 라벨은 '타이틀을 입력하세요' placeholder였으나 스크린샷 실측 값(9AM~6PM, 1시간 단위)으로 대체하여 기록함. 선택 후 APPLY02 폼의 '상담 가능 시간' 필드에 값이 채워짐(참고: SCCSLPDCOL0101P02_done 스크린샷 예시 '9 AM - 10 AM')."
+      },
+      {
+        "stepId": "APPLY_TERMS",
+        "section": "APPLY",
+        "type": "info",
+        "cardColor": "white",
+        "isTerminal": false,
+        "figmaNodeId": "109:202033",
+        "botMessage": "[선택] 상품의 소개 등을 위한 상세 동의서입니다.\n\n동의 여부를 결정하시기 전에 내용을 충분히 확인해 주세요. 선택 항목이므로 동의하지 않아도 상담 신청에는 영향을 주지 않습니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "확인했어요"
+            }
+          ]
+        },
+        "nextStepId": "APPLY02",
+        "notes": "약관 상세(PDF) 전문 확인 화면. 제목은 화면설계서상 '$약관명$' 동적 치환 변수."
+      },
+      {
+        "stepId": "APPLY03",
+        "section": "APPLY",
+        "type": "api",
+        "cardColor": "white",
+        "isTerminal": false,
+        "figmaNodeId": "110:283797",
+        "botMessage": "입력해주신 상담 신청 정보를 접수하고 있어요.\n\n정상적으로 접수됐다는 결과가 확인될 때까지 잠시만 기다려 주세요.",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        },
+        "branches": [
+          {
+            "condition": "신청 연계 시스템 전송/접수 성공",
+            "nextStepId": "APPLY04"
+          },
+          {
+            "condition": "신청 연계 시스템 전송 실패",
+            "nextStepId": "APPLY02"
+          }
+        ],
+        "policyNotes": "신청 완료 응답을 받은 뒤에만 상담신청 완료 상태로 변경한다. 신청 연계 시스템 전송에 실패한 경우 완료로 안내하지 않는다.",
+        "uncertainty": "실패 시 사용자에게 노출되는 에러 안내(토스트/문구)는 화면설계서에 별도 프레임으로 존재하지 않아, 실패 시 입력값을 유지한 채 APPLY02(작성 완료 상태)로 되돌아가는 것으로만 추정함."
+      },
+      {
+        "stepId": "APPLY04",
+        "section": "APPLY",
+        "type": "terminal",
+        "cardColor": "grey",
+        "isTerminal": true,
+        "terminalType": "application",
+        "figmaNodeId": "109:202024",
+        "botMessage": "주택담보대출 상담 신청이 정상적으로 완료됐어요.\n\n선택하신 상담 가능 시간에 전문 상담원이 연락드리겠습니다.",
+        "userAction": {
+          "type": "select",
+          "options": [
+            {
+              "label": "확인"
+            }
+          ]
+        },
+        "notes": "상담 신청 완료 다이얼로그. '확인' 탭 시 플로우 종료(전체 상담 챗봇 세션의 최종 단계로 추정)."
+      },
+      {
+        "stepId": "ADDRESS01",
+        "section": "ADDRESS",
+        "type": "question",
+        "cardColor": "white",
+        "figmaNodeId": "109:203456",
+        "botMessage": "상담 신청에 등록할 담보물건 주소를 검색해 주세요.\n\n아래와 같은 방식으로 입력하면 보다 정확하게 찾을 수 있어요.\n\n- 도로명 + 건물번호\n  예: 판교역로 166, 제주 첨단로 242\n- 지역명(동/리) + 번지\n  예: 백현동 532, 제주 영평동 2181\n- 지역명(동/리) + 건물명·아파트명\n  예: 분당 주공, 연수동 주공3차\n- 사서함명 + 번호\n  예: 분당우체국사서함 1~100",
+        "userAction": {
+          "type": "input",
+          "inputType": "text",
+          "placeholder": "도로명, 건물명, 지번, 초성으로 검색"
+        },
+        "notes": "정책: 담보물건 주소검색은 시세조회용 아파트 검색과 별도 기능으로 관리.",
+        "nextStepId": "ADDRESS02_API"
+      },
+      {
+        "stepId": "ADDRESS02_API",
+        "section": "ADDRESS",
+        "type": "api",
+        "cardColor": "white",
+        "figmaNodeId": "109:203456",
+        "botMessage": "입력하신 검색어로 담보물건 주소를 찾고 있어요. 잠시만 기다려 주세요.",
+        "apiCall": {
+          "name": "주소검색"
+        },
+        "branches": [
+          {
+            "condition": "검색 결과 있음",
+            "nextStepId": "ADDRESS03"
+          },
+          {
+            "condition": "검색 결과 없음",
+            "nextStepId": "ADDRESS_NORESULT"
+          }
+        ],
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        }
+      },
+      {
+        "stepId": "ADDRESS03",
+        "section": "ADDRESS",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "110:283548",
+        "botMessage": "검색된 주소 목록을 보여드릴게요.\n\n도로명주소와 구주소를 함께 확인하신 뒤, 실제 담보물건 주소를 직접 선택해 주세요.",
+        "userAction": {
+          "type": "select",
+          "dynamic": true,
+          "options": [
+            {
+              "label": "경기도 용인시 수지구 수지로 50 (도로명, 구주소: 상현동 193-10 수지목재인테리어)",
+              "nextStepId": "ADDRESS04"
+            },
+            {
+              "label": "경기도 용인시 수지구 수지로 37 (상현동) (도로명, 구주소: 상현동 166-4 수지농협)",
+              "nextStepId": "ADDRESS04"
+            },
+            {
+              "label": "경기도 용인시 수지구 수지로 56 (상현동, 수지SM트윈빌) (도로명, 구주소: 상현동 192-5 수지SM트윈빌)",
+              "nextStepId": "ADDRESS04"
+            },
+            {
+              "label": "경기도 용인시 수지구 수지로 86 (상현동) (도로명, 구주소: 상현동 106-1 수지교회)",
+              "nextStepId": "ADDRESS04"
+            }
+          ]
+        },
+        "notes": "실제 목록은 검색어에 따라 API로 동적 로딩됨. 위 예시 라벨은 Figma 목업에 있던 '수지' 검색 예시 결과(도로명/구주소 병기)를 그대로 옮긴 것. 고객이 직접 선택하지 않은 결과는 자동 확정하지 않음."
+      },
+      {
+        "stepId": "ADDRESS04",
+        "section": "ADDRESS",
+        "type": "answer",
+        "cardColor": "white",
+        "figmaNodeId": "110:283548",
+        "botMessage": "기본 주소를 선택하셨어요.\n\n동·층·호수처럼 주소검색 결과에 포함되지 않은 상세주소를 정확하게 입력해 주세요.",
+        "userAction": {
+          "type": "input",
+          "inputType": "text"
+        },
+        "notes": "정책: 상세주소는 검색 결과 선택 이후 별도 입력받음. 이 상세주소 입력 화면 자체의 목업은 Figma에 없어 정책 텍스트 기반으로 합성. 우편번호/도로명주소/지번주소는 연계 데이터 그대로 저장.",
+        "nextStepId": "ADDRESS_COMPLETE"
+      },
+      {
+        "stepId": "ADDRESS_COMPLETE",
+        "section": "ADDRESS",
+        "type": "info",
+        "cardColor": "white",
+        "figmaNodeId": "110:283548",
+        "botMessage": "담보물건 주소와 상세주소 입력이 완료됐어요.\n\n입력하신 주소를 상담 신청 정보에 반영하겠습니다.",
+        "nextStepId": "APPLY02",
+        "userAction": {
+          "type": "confirm",
+          "label": "확인"
+        }
+      },
+      {
+        "stepId": "ADDRESS_NORESULT",
+        "section": "ADDRESS",
+        "type": "info",
+        "cardColor": "white",
+        "figmaNodeId": "110:283699",
+        "botMessage": "입력하신 조건으로 검색된 주소가 없어요.\n\n검색어를 다시 확인해 주세요. 다음 형식으로 검색하면 보다 정확하게 찾을 수 있습니다.\n\n- 도로명주소\n- 지번주소\n- 지역명(동·읍·면) + 건물명\n- 사서함명 + 번호",
+        "userAction": {
+          "type": "input",
+          "inputType": "text"
+        },
+        "notes": "재검색을 유도하는 빈 결과 화면(coldcase 일러스트). 별도 종료 정책 언급이 없어 ADDRESS01로 재귀(retry)하는 것으로 처리.",
+        "nextStepId": "ADDRESS01"
+      }
+    ]
+  }
+}
